@@ -54,7 +54,7 @@ export default function Customers() {
                     {c.profile_id && <Badge color="--info">Online account</Badge>}
                   </div>
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <Badge color="--gold">{c.loyalty_points} points</Badge>
+                    <Badge color="--brand">{c.loyalty_points} points</Badge>
                     {c.preferred_therapist_id && <Badge>Prefers {therapists.data?.find((t) => t.id === c.preferred_therapist_id)?.display_name ?? 'a therapist'}</Badge>}
                     <div className="flex-1" />
                     <Button size="sm" variant="ghost" aria-label="Edit" onClick={() => setEdit(c)}><Pencil className="h-3.5 w-3.5" /></Button>
@@ -98,7 +98,7 @@ export default function Customers() {
               <Badge color="--ok">{visits.data.filter((a) => a.status === 'completed').length} completed</Badge>
               <Badge>{visits.data.filter((a) => a.status === 'cancelled').length} cancelled</Badge>
               <Badge color="--st-absent">{visits.data.filter((a) => a.status === 'no_show').length} no-show</Badge>
-              <Badge color="--gold">Spent about {money(visits.data.filter((a) => a.status === 'completed').reduce((s, a) => s + a.price, 0), currency)}</Badge>
+              <Badge color="--brand">Spent about {money(visits.data.filter((a) => a.status === 'completed').reduce((s, a) => s + a.price, 0), currency)}</Badge>
               <Badge>Since {prettyDate(history!.created_at.slice(0, 10), { year: true })}</Badge>
             </div>
             <div className="space-y-2">{[...visits.data].reverse().map((a) => <ApptRow key={a.id} a={a} tz={a.timezone} onPick={setAppt} showDate />)}</div>

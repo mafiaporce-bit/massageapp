@@ -54,7 +54,7 @@ export default function TherapistSessions() {
         <>
           <div className="mb-3 flex gap-1.5">
             {[7, 30, 90, 365].map((n) => (
-              <button key={n} onClick={() => setDays(n)} aria-pressed={days === n} className={`chip min-h-[34px] border px-3 ${days === n ? 'border-gold text-gold' : 'border-line text-muted'}`}>{n === 365 ? 'Last year' : `Last ${n} days`}</button>
+              <button key={n} onClick={() => setDays(n)} aria-pressed={days === n} className={`chip min-h-[34px] border px-3 ${days === n ? 'border-brand text-brand' : 'border-line text-muted'}`}>{n === 365 ? 'Last year' : `Last ${n} days`}</button>
             ))}
           </div>
           <Loadable state={history}>

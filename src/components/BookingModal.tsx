@@ -144,7 +144,7 @@ export function BookingModal({ open, onClose, branch, initial, onBooked }: {
         <div className="md:col-span-2">
           <span className="label">Customer</span>
           {customer ? (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-gold/40 px-3 py-2.5" style={{ background: 'rgb(var(--gold) / 0.07)' }}>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/40 px-3 py-2.5" style={{ background: 'rgb(var(--brand) / 0.07)' }}>
               <div className="min-w-0"><div className="truncate font-semibold">{customer.full_name}</div><div className="text-xs text-muted">{customer.phone ?? customer.email ?? 'No contact details'}</div></div>
               <Button size="sm" variant="ghost" onClick={() => setCustomer(null)}>Change</Button>
             </div>
@@ -220,7 +220,7 @@ export function BookingModal({ open, onClose, branch, initial, onBooked }: {
                 {slots.data!.map((s) => (
                   <button key={s.slot} onClick={() => setSlot(s.slot)} aria-pressed={slot === s.slot}
                     className={cx('tabular min-h-[42px] rounded-lg border text-sm font-semibold transition',
-                      slot === s.slot ? 'border-gold bg-gold text-gold-ink' : 'border-line hover:border-gold')}>
+                      slot === s.slot ? 'border-brand bg-brand text-brand-ink' : 'border-line hover:border-brand')}>
                     {timeInTz(s.slot, tz)}
                   </button>
                 ))}
@@ -236,13 +236,13 @@ export function BookingModal({ open, onClose, branch, initial, onBooked }: {
               {recs.data!.slice(0, 6).map((r, i) => (
                 <button key={r.therapist_id} disabled={!r.available} onClick={() => setTherapistId(r.therapist_id)}
                   className={cx('flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition',
-                    r.available ? 'border-line hover:border-gold' : 'cursor-not-allowed border-line/60 opacity-55',
-                    i === 0 && r.available && 'border-gold/60')}>
+                    r.available ? 'border-line hover:border-brand' : 'cursor-not-allowed border-line/60 opacity-55',
+                    i === 0 && r.available && 'border-brand/60')}>
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 font-semibold">
                       <span className="truncate">{r.display_name}</span>
-                      {i === 0 && r.available && <Badge color="--gold">Best match</Badge>}
-                      {r.is_preferred && <Star className="h-3.5 w-3.5 fill-current text-gold" aria-label="Customer's preferred therapist" />}
+                      {i === 0 && r.available && <Badge color="--brand">Best match</Badge>}
+                      {r.is_preferred && <Star className="h-3.5 w-3.5 fill-current text-brand" aria-label="Customer's preferred therapist" />}
                     </span>
                     <span className="block truncate text-xs text-muted">
                       {r.available ? `${duration(r.booked_minutes ?? 0)} booked that day · ${r.week_sessions ?? 0} sessions this week` : r.reason}

@@ -28,14 +28,14 @@ export default function MyProfile() {
           {a.therapist && (
             <>
               <div className="mt-1 text-xs text-muted">Employee ID {a.therapist.employee_code}{a.therapist.hire_date ? ` · joined ${prettyDate(a.therapist.hire_date, { year: true })}` : ''}</div>
-              <div className="mt-3 flex flex-wrap justify-center gap-1.5">{a.therapist.specializations.map((s) => <Badge key={s} color="--gold">{specLabel(s)}</Badge>)}</div>
+              <div className="mt-3 flex flex-wrap justify-center gap-1.5">{a.therapist.specializations.map((s) => <Badge key={s} color="--brand">{specLabel(s)}</Badge>)}</div>
               <p className="mt-2 text-xs text-muted">Specializations are set by your manager.</p>
             </>
           )}
           {a.customer && (
-            <div className="mt-4 rounded-xl border border-gold/40 p-3" style={{ background: 'rgb(var(--gold) / 0.07)' }}>
+            <div className="mt-4 rounded-xl border border-brand/40 p-3" style={{ background: 'rgb(var(--brand) / 0.07)' }}>
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Loyalty points</div>
-              <div className="tabular font-display text-4xl font-semibold text-gold">{a.customer.loyalty_points}</div>
+              <div className="tabular font-display text-4xl font-semibold text-brand">{a.customer.loyalty_points}</div>
             </div>
           )}
           <div className="mt-5 grid gap-2">

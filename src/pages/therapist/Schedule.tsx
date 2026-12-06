@@ -41,7 +41,7 @@ export default function TherapistSchedule() {
           <div className="flex-1" />
           <div className="flex rounded-lg border border-line p-0.5">
             {(['day', 'week', 'month'] as View[]).map((v) => (
-              <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={cx('min-h-[32px] rounded-md px-3 text-sm font-semibold capitalize', view === v ? 'bg-gold text-gold-ink' : 'text-muted')}>{v}</button>
+              <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={cx('min-h-[32px] rounded-md px-3 text-sm font-semibold capitalize', view === v ? 'bg-brand text-brand-ink' : 'text-muted')}>{v}</button>
             ))}
           </div>
         </div>

@@ -35,7 +35,7 @@ all staff and customers, connect Supabase (below); the app switches over by itse
 
 ### 1. Create the database
 1. Create a project at supabase.com (choose the region nearest the spa, e.g. Mumbai for the UAE).
-2. Open **SQL Editor** and run each file in `supabase/migrations/` **in number order** (0001 → 0007).
+2. Open **SQL Editor** and run each file in `supabase/migrations/` **in number order** (0001 → 9999; the last file sets the permissions).
 3. For a demo, also run `supabase/seed.sql`. For a real spa, skip the seed and skip `0005_demo_tools.sql`.
 4. **Authentication → Sign In / Providers → Email:** for a demo you can turn off "Confirm email".
    For a real spa keep it on and set up your own email sender (SMTP).

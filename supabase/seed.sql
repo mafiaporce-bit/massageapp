@@ -55,7 +55,7 @@ begin
     v_branch := v_branch || v_bid;
   end loop;
 
-  update public.settings set value = '"Demo Spa Group"' where key = 'business_name';
+  update public.settings set value = '"Séréna"' where key = 'business_name';
   insert into public.settings(key, value) values ('demo_mode', 'true')
   on conflict (key) do update set value = 'true';
 

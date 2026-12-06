@@ -7,6 +7,7 @@ import { duration, money, qty } from '../lib/format'
 import { ROOM_TYPES, SPECIALIZATIONS, roomTypeLabel, specLabel } from '../lib/constants'
 import type { Service } from '../lib/types'
 import { ActionButton, Badge, Button, Card, Empty, Field, Loadable, Modal, PageHeader, Spinner, cx, useToast } from '../components/ui'
+import { SpaArt, artFor } from '../components/brand'
 
 export default function Services() {
   const { profile, currency } = useAuth()
@@ -26,10 +27,12 @@ export default function Services() {
                 <h2 className="mb-2 text-2xl font-semibold">{cat}</h2>
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {rows.filter((s) => s.category === cat).map((s) => (
-                    <Card key={s.id} className={cx('flex flex-col p-4', !s.is_active && 'opacity-55')}>
+                    <Card key={s.id} className={cx('flex flex-col overflow-hidden', !s.is_active && 'opacity-55')}>
+                      <SpaArt kind={artFor(s)} src={s.image_url} alt={s.name} className="aspect-[16/6] w-full" />
+                      <div className="flex flex-1 flex-col p-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="font-display text-[22px] font-semibold leading-tight">{s.name}</div>
-                        <div className="shrink-0 text-right"><div className="font-semibold text-gold">{money(s.price, currency)}</div>{!s.is_active && <Badge>Inactive</Badge>}</div>
+                        <div className="shrink-0 text-right"><div className="font-semibold text-brand">{money(s.price, currency)}</div>{!s.is_active && <Badge>Inactive</Badge>}</div>
                       </div>
                       <p className="mt-1 flex-1 text-sm text-muted">{s.description}</p>
                       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -37,9 +40,10 @@ export default function Services() {
                         {s.required_specialization && <Badge color="--info">Needs {specLabel(s.required_specialization)}</Badge>}
                         {s.therapists_required === 2 && <Badge color="--info"><Users className="h-3 w-3" />2 therapists</Badge>}
                         <Badge>{s.allowed_room_types.map(roomTypeLabel).join(' / ')} room</Badge>
-                        {owner && <Badge color="--gold">Commission {s.commission_type === 'percent' ? `${s.commission_value}%` : money(s.commission_value, currency)}</Badge>}
+                        {owner && <Badge color="--brand">Commission {s.commission_type === 'percent' ? `${s.commission_value}%` : money(s.commission_value, currency)}</Badge>}
                       </div>
                       {owner && <div className="mt-3"><Button size="sm" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEdit(s)}>Edit</Button></div>}
+                      </div>
                     </Card>
                   ))}
                 </div>
@@ -72,6 +76,7 @@ function ServiceModal({ svc, onClose, onDone }: { svc: Partial<Service>; onClose
       duration_min: Number(f.duration_min), price: Number(f.price) || 0, required_specialization: f.required_specialization || null,
       allowed_room_types: f.allowed_room_types, therapists_required: f.therapists_required ?? 1, buffer_min: Number(f.buffer_min) || 0,
       commission_type: f.commission_type ?? 'percent', commission_value: Number(f.commission_value) || 0, is_active: f.is_active ?? true,
+      image_url: f.image_url?.trim() || null,
     })
     onDone(); onClose()
   }
@@ -88,6 +93,9 @@ function ServiceModal({ svc, onClose, onDone }: { svc: Partial<Service>; onClose
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Service name" className="md:col-span-2"><input className="input" value={f.name ?? ''} onChange={(e) => up({ name: e.target.value })} placeholder="Swedish Massage · 60 min" /></Field>
         <Field label="Description" className="md:col-span-2"><textarea className="input" value={f.description ?? ''} onChange={(e) => up({ description: e.target.value })} /></Field>
+        <Field label="Photo link (optional)" className="md:col-span-2" hint="Paste the web address of a photo (https://…). Without one, a soft illustration is shown.">
+          <input className="input" inputMode="url" value={f.image_url ?? ''} onChange={(e) => up({ image_url: e.target.value })} placeholder="https://…/swedish.jpg" />
+        </Field>
         <Field label="Category"><input className="input" value={f.category ?? ''} onChange={(e) => up({ category: e.target.value })} /></Field>
         <Field label={`Price (${currency})`}><input className="input" type="number" min="0" step="any" value={f.price ?? 0} onChange={(e) => up({ price: Number(e.target.value) })} /></Field>
         <Field label="Duration (minutes)"><input className="input" type="number" min="15" step="5" value={f.duration_min ?? 60} onChange={(e) => up({ duration_min: Number(e.target.value) })} /></Field>
@@ -108,7 +116,7 @@ function ServiceModal({ svc, onClose, onDone }: { svc: Partial<Service>; onClose
             {ROOM_TYPES.map((r) => {
               const on = f.allowed_room_types?.includes(r.key)
               return <button key={r.key} aria-pressed={!!on} onClick={() => up({ allowed_room_types: on ? f.allowed_room_types!.filter((x) => x !== r.key) : [...(f.allowed_room_types ?? []), r.key] })}
-                className={cx('chip min-h-[36px] border px-3', on ? 'border-gold bg-gold/15 text-gold' : 'border-line text-muted')}>{on ? `${f.allowed_room_types!.indexOf(r.key) + 1}. ` : ''}{r.label}</button>
+                className={cx('chip min-h-[36px] border px-3', on ? 'border-brand bg-brand/15 text-brand' : 'border-line text-muted')}>{on ? `${f.allowed_room_types!.indexOf(r.key) + 1}. ` : ''}{r.label}</button>
             })}
           </div>
         </div>
@@ -121,7 +129,7 @@ function ServiceModal({ svc, onClose, onDone }: { svc: Partial<Service>; onClose
           <input className="input" type="number" min="0" step="any" value={f.commission_value ?? 0} onChange={(e) => up({ commission_value: Number(e.target.value) })} />
         </Field>
         <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 text-sm md:col-span-2">
-          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--gold))]" checked={f.is_active ?? true} onChange={(e) => up({ is_active: e.target.checked })} />
+          <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--brand))]" checked={f.is_active ?? true} onChange={(e) => up({ is_active: e.target.checked })} />
           Active (can be booked)
         </label>
 

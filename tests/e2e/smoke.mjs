@@ -17,7 +17,7 @@ const ROLES = {
   Manager: ['/', '/appointments', '/live', '/employees', '/leave', '/my-leave', '/rooms', '/inventory', '/customers', '/services', '/notifications'],
   Receptionist: ['/', '/appointments', '/live', '/my-leave', '/rooms', '/inventory', '/customers', '/services', '/notifications'],
   Therapist: ['/t/home', '/t/schedule', '/t/sessions', '/t/leaves', '/t/profile', '/notifications'],
-  Customer: ['/c/book', '/c/bookings', '/c/profile', '/notifications'],
+  Customer: ['/c/home', '/c/book', '/c/bookings', '/c/profile', '/notifications'],
 }
 const problems = []
 const note = (m) => { problems.push(m); console.log('  ✗ ' + m) }
@@ -60,7 +60,7 @@ async function step(name, fn) {
 console.log('Sign-in screen')
 await page.goto(BASE + '/')
 await page.getByRole('button', { name: /^Owner/ }).waitFor()
-await page.screenshot({ path: `${SHOTS}/login-desktop-dark.png` })
+await page.screenshot({ path: `${SHOTS}/login-desktop.png` })
 await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => /^Owner/.test(b.textContent || '') && b.disabled), null, { timeout: 120_000 })
 console.log(`  ✓ on-device database built and ready after ${secs()}`)
 
@@ -172,6 +172,7 @@ console.log(`\nWorkflow: customer books online, then cancels   (${secs()})`)
 await page.setViewportSize(PHONE)
 await login('Customer')
 await step('online booking', async () => {
+  await page.getByRole('button', { name: /Book a massage/ }).click()
   await page.locator('button', { hasText: 'Swedish Massage' }).first().click()
   await page.locator('button[aria-pressed][aria-label]').nth(2).click()
   await page.getByRole('button', { name: /^\d{2}:\d{2}$/ }).first().click()
@@ -197,13 +198,21 @@ await step('reload keeps the session and the data', async () => {
   await page.locator('main button.card', { hasText: 'Swedish Massage' }).first().waitFor()
 })
 
-// ---------- light mode screenshots ----------
+// ---------- dark mode screenshots ----------
+await page.evaluate(() => localStorage.setItem('spa-theme', 'dark'))
+await page.setViewportSize(PHONE)
+await login('Customer')
+await page.screenshot({ path: `${SHOTS}/dark-phone-customer-home.png` })
 await page.setViewportSize(DESKTOP)
-await page.evaluate(() => localStorage.setItem('spa-theme', 'light'))
 await login('Owner')
-await page.screenshot({ path: `${SHOTS}/light-owner-dashboard.png` })
+await page.screenshot({ path: `${SHOTS}/dark-owner-dashboard.png` })
 await go('/live')
-await page.screenshot({ path: `${SHOTS}/light-owner-live.png` })
+await page.screenshot({ path: `${SHOTS}/dark-owner-live.png` })
+await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sb-')).forEach((k) => localStorage.removeItem(k)))
+await page.goto(BASE + '/')
+await page.getByRole('button', { name: /^Owner/ }).waitFor()
+await page.screenshot({ path: `${SHOTS}/dark-login-desktop.png` })
+await page.evaluate(() => localStorage.setItem('spa-theme', 'light'))
 
 await browser.close()
 console.log(`\n${problems.length === 0 ? 'SMOKE TEST PASSED' : `SMOKE TEST FOUND ${problems.length} PROBLEM(S)`}   (${secs()})`)

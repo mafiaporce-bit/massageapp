@@ -48,7 +48,7 @@ export default function Leave() {
           {(list) => list.length === 0 ? <Card><Empty icon={<CalendarOff className="h-8 w-8" />} title="No leave requests" hint="Requests from your team appear here for approval." /></Card> : (
             <div className="space-y-2">
               {list.map((r) => (
-                <Card key={r.id} className={cx('flex flex-wrap items-center gap-3 p-4', r.status === 'pending' && 'border-gold/50')}>
+                <Card key={r.id} className={cx('flex flex-wrap items-center gap-3 p-4', r.status === 'pending' && 'border-brand/50')}>
                   <Avatar name={r.employee_name} size={42} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -198,7 +198,7 @@ function TeamCalendar({ requests, today, branchId }: { requests: LeaveRequest[];
       </div>
       <div className="mb-2 flex flex-wrap gap-3 text-xs text-muted">
         <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: 'rgb(var(--st-on_leave))' }} /> Approved</span>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-dashed" style={{ borderColor: 'rgb(var(--gold))' }} /> Waiting for decision</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-dashed" style={{ borderColor: 'rgb(var(--brand))' }} /> Waiting for decision</span>
       </div>
       <div className="grid grid-cols-7 text-center text-[11px] font-semibold uppercase tracking-wider text-muted">{[1, 2, 3, 4, 5, 6, 0].map((w) => <div key={w} className="py-1">{dayName(w)}</div>)}</div>
       <div className="grid grid-cols-7 gap-1">
@@ -206,13 +206,13 @@ function TeamCalendar({ requests, today, branchId }: { requests: LeaveRequest[];
           const inMonth = d.slice(0, 7) === month.slice(0, 7)
           const off = list.filter((r) => r.start_date <= d && r.end_date >= d)
           return (
-            <div key={d} className={cx('min-h-[70px] rounded-lg border p-1 md:min-h-[92px]', inMonth ? 'border-line' : 'border-transparent opacity-30', d === today && 'border-gold')}>
-              <div className={cx('mb-0.5 text-xs font-semibold', d === today && 'text-gold')}>{Number(d.slice(8))}</div>
+            <div key={d} className={cx('min-h-[70px] rounded-lg border p-1 md:min-h-[92px]', inMonth ? 'border-line' : 'border-transparent opacity-30', d === today && 'border-brand')}>
+              <div className={cx('mb-0.5 text-xs font-semibold', d === today && 'text-brand')}>{Number(d.slice(8))}</div>
               <div className="space-y-0.5">
                 {off.slice(0, 3).map((r) => (
                   <div key={r.id} title={`${r.employee_name} · ${r.leave_type} · ${r.status}`}
                     className={cx('truncate rounded px-1 py-0.5 text-[10.5px] font-semibold leading-tight', r.status === 'pending' && 'border border-dashed')}
-                    style={r.status === 'approved' ? { background: 'rgb(var(--st-on_leave) / 0.18)', color: 'rgb(var(--st-on_leave))' } : { borderColor: 'rgb(var(--gold))', color: 'rgb(var(--gold))' }}>
+                    style={r.status === 'approved' ? { background: 'rgb(var(--st-on_leave) / 0.18)', color: 'rgb(var(--st-on_leave))' } : { borderColor: 'rgb(var(--brand))', color: 'rgb(var(--brand))' }}>
                     {r.employee_name.split(' ')[0]}
                   </div>
                 ))}
@@ -294,7 +294,7 @@ function LeaveTypes() {
                   <Button size="sm" variant="ghost" aria-label={`Edit ${t.name}`} onClick={() => setEdit({ ...t, days: t.default_days == null ? '' : String(t.default_days) })}><Pencil className="h-3.5 w-3.5" /></Button>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  <Badge color="--gold">{t.default_days == null ? 'No fixed allowance' : `${t.default_days} days / year`}</Badge>
+                  <Badge color="--brand">{t.default_days == null ? 'No fixed allowance' : `${t.default_days} days / year`}</Badge>
                   <Badge color={t.is_paid ? '--ok' : '--muted'}>{t.is_paid ? 'Paid' : 'Unpaid'}</Badge>
                   {t.requires_document && <Badge color="--info">Document expected</Badge>}
                   {!t.is_active && <Badge>Inactive</Badge>}
@@ -313,7 +313,7 @@ function LeaveTypes() {
           </Field>
           {([['is_paid', 'Paid leave'], ['requires_document', 'Supporting document expected'], ['is_active', 'Available to request']] as const).map(([k, l]) => (
             <label key={k} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 text-sm">
-              <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--gold))]" checked={!!edit?.[k]} onChange={(e) => setEdit({ ...edit!, [k]: e.target.checked })} />{l}
+              <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--brand))]" checked={!!edit?.[k]} onChange={(e) => setEdit({ ...edit!, [k]: e.target.checked })} />{l}
             </label>
           ))}
         </div>

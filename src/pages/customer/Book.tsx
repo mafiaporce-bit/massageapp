@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarCheck, Check, Clock, MapPin, Sparkles, Users } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -7,6 +7,7 @@ import { useLoad } from '../../lib/hooks'
 import { addDays, dayName, duration, money, prettyDate, prettyDateTime, timeInTz, todayIn, weekdayOf } from '../../lib/format'
 import { specLabel } from '../../lib/constants'
 import { Avatar, Badge, Button, Card, Empty, ErrorNote, Field, Loadable, PageHeader, Spinner, cx, useToast } from '../../components/ui'
+import { SpaArt, artFor } from '../../components/brand'
 
 export default function CustomerBook() {
   const { branches, branch, setBranchId, currency, settings, profile } = useAuth()
@@ -16,7 +17,8 @@ export default function CustomerBook() {
   const tz = branch?.timezone ?? 'Asia/Dubai'
   const today = todayIn(tz)
 
-  const [serviceId, setServiceId] = useState('')
+  const [params] = useSearchParams()
+  const [serviceId, setServiceId] = useState(params.get('service') ?? '')
   const [therapistId, setTherapistId] = useState('')
   const [date, setDate] = useState(today)
   const [slot, setSlot] = useState('')
@@ -71,7 +73,7 @@ export default function CustomerBook() {
 
   return (
     <>
-      <PageHeader title="Book a treatment" subtitle="Choose a treatment, then pick a time that suits you" />
+      <PageHeader title="Treatments" subtitle="Choose a treatment, then pick a time that suits you" />
 
       {active.length > 1 && (
         <div className="mb-4">
@@ -79,7 +81,7 @@ export default function CustomerBook() {
           <div className="flex flex-wrap gap-2">
             {active.map((b) => (
               <button key={b.id} onClick={() => setBranchId(b.id)} aria-pressed={branch?.id === b.id}
-                className={cx('flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition', branch?.id === b.id ? 'border-gold bg-gold text-gold-ink' : 'border-line hover:border-gold')}>
+                className={cx('flex min-h-[44px] items-center gap-2 rounded-full border px-4 text-sm font-semibold transition', branch?.id === b.id ? 'border-brand bg-brand text-brand-ink' : 'border-line hover:border-brand')}>
                 <MapPin className="h-4 w-4" />{b.name}
               </button>
             ))}
@@ -96,15 +98,18 @@ export default function CustomerBook() {
                 <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                   {list.filter((s) => s.category === cat).map((s) => (
                     <button key={s.id} onClick={() => setServiceId(s.id)} aria-pressed={serviceId === s.id}
-                      className={cx('card flex flex-col p-4 text-left transition hover:border-gold/70', serviceId === s.id && 'border-gold ring-2 ring-gold/30')}>
+                      className={cx('card flex flex-col overflow-hidden text-left transition hover:border-brand/70', serviceId === s.id && 'border-brand ring-2 ring-brand/30')}>
+                      <SpaArt kind={artFor(s)} src={s.image_url} alt={s.name} className="aspect-[16/7] w-full" />
+                      <div className="flex flex-1 flex-col p-4">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="font-display text-[22px] font-semibold leading-tight">{s.name.split(' · ')[0]}</div>
-                        <div className="shrink-0 font-semibold text-gold">{money(s.price, currency)}</div>
+                        <div className="font-display text-[22px] font-medium leading-tight">{s.name.split(' · ')[0]}</div>
+                        <div className="shrink-0 font-semibold text-brand">{money(s.price, currency)}</div>
                       </div>
                       <p className="mt-1 flex-1 text-sm text-muted">{s.description}</p>
                       <div className="mt-2.5 flex flex-wrap gap-1.5">
                         <Badge><Clock className="h-3 w-3" />{duration(s.duration_min)}</Badge>
                         {s.therapists_required === 2 && <Badge color="--info"><Users className="h-3 w-3" />For two</Badge>}
+                      </div>
                       </div>
                     </button>
                   ))}
@@ -118,17 +123,17 @@ export default function CustomerBook() {
       {service && branch && (
         <div ref={stepRef} className="mt-6 scroll-mt-20">
           <Card className="p-4 md:p-5">
-            <div className="mb-4 flex items-center gap-2 text-gold"><Sparkles className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">{service.name}</span></div>
+            <div className="mb-4 flex items-center gap-2 text-brand"><Sparkles className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">{service.name}</span></div>
 
             <span className="label">Therapist</span>
             <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
               <button onClick={() => setTherapistId('')} aria-pressed={!therapistId}
-                className={cx('flex min-h-[64px] w-[130px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 text-center text-sm transition', !therapistId ? 'border-gold bg-gold/10' : 'border-line')}>
+                className={cx('flex min-h-[64px] w-[130px] shrink-0 flex-col items-center justify-center rounded-xl border px-2 text-center text-sm transition', !therapistId ? 'border-brand bg-brand/10' : 'border-line')}>
                 <span className="font-semibold">No preference</span><span className="text-xs text-muted">First available</span>
               </button>
               {qualified.map((t) => (
                 <button key={t.id} onClick={() => setTherapistId(t.id)} aria-pressed={therapistId === t.id}
-                  className={cx('flex min-h-[64px] w-[150px] shrink-0 items-center gap-2 rounded-xl border px-2.5 text-left text-sm transition', therapistId === t.id ? 'border-gold bg-gold/10' : 'border-line')}>
+                  className={cx('flex min-h-[64px] w-[150px] shrink-0 items-center gap-2 rounded-xl border px-2.5 text-left text-sm transition', therapistId === t.id ? 'border-brand bg-brand/10' : 'border-line')}>
                   <Avatar name={t.display_name} src={t.photo_url} size={36} />
                   <span className="min-w-0 leading-tight"><span className="block truncate font-semibold">{t.display_name}</span><span className="block truncate text-xs text-muted">{t.specializations.slice(0, 2).map(specLabel).join(', ')}</span></span>
                 </button>
@@ -139,7 +144,7 @@ export default function CustomerBook() {
             <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
               {Array.from({ length: 21 }, (_, i) => addDays(today, i)).map((d) => (
                 <button key={d} onClick={() => setDate(d)} aria-pressed={date === d} aria-label={prettyDate(d, { long: true })}
-                  className={cx('flex h-[62px] w-[54px] shrink-0 flex-col items-center justify-center rounded-xl border leading-tight transition', date === d ? 'border-gold bg-gold text-gold-ink' : 'border-line')}>
+                  className={cx('flex h-[62px] w-[54px] shrink-0 flex-col items-center justify-center rounded-xl border leading-tight transition', date === d ? 'border-brand bg-brand text-brand-ink' : 'border-line')}>
                   <span className="text-[11px] font-semibold uppercase">{d === today ? 'Today' : dayName(weekdayOf(d))}</span>
                   <span className="font-display text-2xl font-semibold">{Number(d.slice(8))}</span>
                 </button>
@@ -154,7 +159,7 @@ export default function CustomerBook() {
                 <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-8">
                   {slots.data!.map((s) => (
                     <button key={s.slot} onClick={() => setSlot(s.slot)} aria-pressed={slot === s.slot}
-                      className={cx('tabular min-h-[44px] rounded-lg border text-sm font-semibold transition', slot === s.slot ? 'border-gold bg-gold text-gold-ink' : 'border-line hover:border-gold')}>{timeInTz(s.slot, tz)}</button>
+                      className={cx('tabular min-h-[44px] rounded-lg border text-sm font-semibold transition', slot === s.slot ? 'border-brand bg-brand text-brand-ink' : 'border-line hover:border-brand')}>{timeInTz(s.slot, tz)}</button>
                   ))}
                 </div>
               )}
@@ -162,11 +167,11 @@ export default function CustomerBook() {
             {slot && (
               <div className="mt-4 animate-rise">
                 <Field label="Anything we should know? (optional)"><textarea className="input" value={notes} maxLength={300} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. light pressure, focus on lower back" /></Field>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/40 p-3.5" style={{ background: 'rgb(var(--gold) / 0.07)' }}>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/40 p-3.5" style={{ background: 'rgb(var(--brand) / 0.07)' }}>
                   <div className="text-sm leading-snug">
                     <div className="font-semibold">{service.name}</div>
                     <div className="text-muted">{prettyDate(date, { long: true })} at {timeInTz(slot, tz)} · {branch.name}</div>
-                    <div className="text-muted">{therapistId ? qualified.find((t) => t.id === therapistId)?.display_name : 'First available therapist'} · <span className="font-semibold text-gold">{money(service.price, currency)}</span> · pay at the spa</div>
+                    <div className="text-muted">{therapistId ? qualified.find((t) => t.id === therapistId)?.display_name : 'First available therapist'} · <span className="font-semibold text-brand">{money(service.price, currency)}</span> · pay at the spa</div>
                   </div>
                   <Button variant="primary" busy={busy} onClick={() => void confirm()}>Confirm booking</Button>
                 </div>

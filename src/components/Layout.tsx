@@ -2,8 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell, Boxes, CalendarDays, CalendarOff, ClipboardList, DoorOpen, Flower2, History, Home, LayoutDashboard, LogOut,
-  Menu, Moon, Radio, Settings, Sparkles, Sun, User, Users, UserCog, CalendarPlus, CalendarCheck,
+  Menu, Moon, Radio, Settings, Sparkles, Sun, User, Users, UserCog, CalendarCheck,
 } from 'lucide-react'
+import { BrandLockup, Lotus, Wordmark } from './brand'
 import { useAuth } from '../lib/auth'
 import { LOCAL_MODE } from '../lib/supabase'
 import { api } from '../lib/api'
@@ -36,8 +37,9 @@ export const NAV: NavItem[] = [
   { to: '/t/leaves', label: 'My Leaves', icon: <CalendarOff className={I} />, roles: ['therapist'] },
   { to: '/t/profile', label: 'Profile', icon: <User className={I} />, roles: ['therapist'] },
   // customer
-  { to: '/c/book', label: 'Book', icon: <CalendarPlus className={I} />, roles: ['customer'] },
-  { to: '/c/bookings', label: 'My Bookings', icon: <CalendarCheck className={I} />, roles: ['customer'] },
+  { to: '/c/home', label: 'Home', icon: <Home className={I} />, roles: ['customer'] },
+  { to: '/c/book', label: 'Treatments', icon: <Flower2 className={I} />, roles: ['customer'] },
+  { to: '/c/bookings', label: 'Bookings', icon: <CalendarCheck className={I} />, roles: ['customer'] },
   { to: '/c/profile', label: 'Profile', icon: <User className={I} />, roles: ['customer'] },
 ]
 const MOBILE_STAFF = ['/', '/appointments', '/live', '/rooms']
@@ -47,26 +49,17 @@ export function useTheme() {
   const toggle = () => {
     const next = !dark
     document.documentElement.classList.toggle('dark', next)
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', next ? '#12110f' : '#f7f2e9')
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', next ? '#0e1813' : '#f4efe6')
     try { localStorage.setItem('spa-theme', next ? 'dark' : 'light') } catch { /* private mode */ }
     setDark(next)
   }
   return { dark, toggle }
 }
 
-export function Brand({ name, small }: { name: string; small?: boolean }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className={cx('flex items-center justify-center rounded-xl border border-gold/40 text-gold', small ? 'h-8 w-8' : 'h-10 w-10')}
-        style={{ background: 'rgb(var(--gold) / 0.1)' }}>
-        <Flower2 className={small ? 'h-4 w-4' : 'h-5 w-5'} />
-      </div>
-      <div className="min-w-0 leading-tight">
-        <div className={cx('truncate font-display font-semibold', small ? 'text-lg' : 'text-xl')}>{name}</div>
-        {!small && <div className="text-[11px] uppercase tracking-[0.18em] text-muted">Spa Manager</div>}
-      </div>
-    </div>
-  )
+/** Logo + business name. `stacked` = big centred wordmark (sign-in, loading). */
+export function Brand({ name, tagline, small, stacked }: { name: string; tagline?: string; small?: boolean; stacked?: boolean }) {
+  if (stacked) return <div className="flex flex-col items-center gap-1"><Lotus size={small ? 40 : 54} /><Wordmark name={name} tagline={tagline} size={small ? 'sm' : 'md'} /></div>
+  return <BrandLockup name={name} tagline={tagline} compact={small} />
 }
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -80,7 +73,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const items = NAV.filter((n) => n.roles.includes(role))
   const staff = role === 'owner' || role === 'manager' || role === 'receptionist'
   const bottom = staff ? items.filter((n) => MOBILE_STAFF.includes(n.to)) : items
-  const businessName = typeof a.settings.business_name === 'string' ? a.settings.business_name : 'Spa Manager'
+  const businessName = typeof a.settings.business_name === 'string' ? a.settings.business_name : 'Séréna'
+  const tagline = typeof a.settings.tagline === 'string' ? a.settings.tagline : 'Massage & Wellness'
 
   const unread = useLoad(() => api.unreadCount(), [a.profile!.id])
   useRealtime(['notifications'], () => void unread.reload(true))
@@ -91,7 +85,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <NavLink key={n.to} to={n.to} end={n.end} onClick={onClick} className={({ isActive }) => cx('nav-link', isActive && 'active')}>
       {n.icon}<span className="truncate">{n.label}</span>
       {n.to === '/notifications' && (unread.data ?? 0) > 0 && (
-        <span className="ml-auto rounded-full bg-gold px-1.5 text-[11px] font-bold text-gold-ink">{unread.data}</span>
+        <span className="ml-auto rounded-full bg-brand px-1.5 text-[11px] font-bold text-brand-ink">{unread.data}</span>
       )}
     </NavLink>
   )
@@ -100,7 +94,7 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="flex min-h-[100dvh]">
       {/* desktop sidebar */}
       <aside className="no-print sticky top-0 hidden h-[100dvh] w-[248px] shrink-0 flex-col border-r border-line bg-surface md:flex">
-        <div className="px-4 pb-3 pt-5"><Brand name={businessName} /></div>
+        <div className="px-4 pb-4 pt-6"><Brand name={businessName} tagline={tagline} /></div>
         <div className="hairline mx-4" />
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">{items.map((n) => link(n))}</nav>
         <div className="border-t border-line p-3">
@@ -119,7 +113,7 @@ export function Layout({ children }: { children: ReactNode }) {
         {/* top bar */}
         <header className="no-print pt-safe sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
           <div className="flex h-14 items-center gap-2 px-3 md:px-6">
-            <div className="md:hidden"><Brand name={businessName} small /></div>
+            <div className={cx('min-w-0 md:hidden', loc.pathname === '/c/home' && 'invisible')}><Brand name={businessName} small /></div>
             <div className="hidden min-w-0 items-center gap-2 md:flex">
               {role === 'owner' && a.branches.length > 1 ? (
                 <select aria-label="Branch" className="input !min-h-[38px] !w-auto !py-0 text-sm" value={a.branch?.id ?? ''} onChange={(e) => a.setBranchId(e.target.value)}>
@@ -128,13 +122,13 @@ export function Layout({ children }: { children: ReactNode }) {
               ) : a.branch && staff || role === 'therapist' ? <span className="text-sm font-semibold text-muted">{a.branch?.name}</span> : null}
             </div>
             <div className="flex-1" />
-            {a.demo && <span className="chip shrink-0 whitespace-nowrap border border-gold/40 text-gold" title={LOCAL_MODE ? 'Fictional sample data, saved on this device only' : 'Fictional sample data'}><span className="sm:hidden">DEMO</span><span className="hidden sm:inline">DEMO DATA</span></span>}
+            {a.demo && <span className="chip shrink-0 whitespace-nowrap border border-accent/50 text-accent" title={LOCAL_MODE ? 'Fictional sample data, saved on this device only' : 'Fictional sample data'}><span className="sm:hidden">DEMO</span><span className="hidden sm:inline">DEMO DATA</span></span>}
             <button className="btn btn-ghost btn-sm !px-2" onClick={toggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
               {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
             <button className="btn btn-ghost btn-sm relative !px-2" onClick={() => nav('/notifications')} aria-label={`Notifications, ${unread.data ?? 0} unread`}>
               <Bell className="h-[18px] w-[18px]" />
-              {(unread.data ?? 0) > 0 && <span className="absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-gold px-1 text-[10px] font-bold leading-4 text-gold-ink">{unread.data! > 99 ? '99+' : unread.data}</span>}
+              {(unread.data ?? 0) > 0 && <span className="absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-brand px-1 text-[10px] font-bold leading-4 text-brand-ink">{unread.data! > 99 ? '99+' : unread.data}</span>}
             </button>
             <button className="md:hidden" onClick={() => setMenu(true)} aria-label="Account"><Avatar name={a.profile!.full_name} size={32} /></button>
           </div>
@@ -157,8 +151,14 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="mx-auto flex max-w-lg items-stretch justify-around px-1 pt-1">
             {bottom.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end}
-                className={({ isActive }) => cx('flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[10.5px] font-semibold', isActive ? 'text-gold' : 'text-muted')}>
-                {n.icon}<span className="max-w-full truncate">{n.label.replace('Live Therapist Status', 'Live').replace('My ', '')}</span>
+                className={({ isActive }) => cx('relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-semibold', isActive ? 'text-brand' : 'text-muted')}>
+                {({ isActive }) => (
+                  <>
+                    <span className={cx('[&>svg]:h-[21px] [&>svg]:w-[21px]', isActive && '[&>svg]:stroke-[2.4]')}>{n.icon}</span>
+                    <span className="max-w-full truncate">{n.label.replace('Live Therapist Status', 'Live').replace('My ', '')}</span>
+                    {isActive && <span className="absolute bottom-0.5 h-[3px] w-9 rounded-full bg-brand" />}
+                  </>
+                )}
               </NavLink>
             ))}
             {staff && (

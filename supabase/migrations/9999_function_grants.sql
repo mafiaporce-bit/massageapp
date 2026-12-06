@@ -1,5 +1,5 @@
 -- =====================================================================
--- Spa Manager · 0007 · Function permissions (safe to run again at any time)
+-- Spa Manager · 9999 · Function permissions (safe to run again at any time; always runs last)
 -- Run this last, and again whenever functions are added.
 -- =====================================================================
 -- Nothing is callable without signing in; internal helpers (_name) are never callable from the app.

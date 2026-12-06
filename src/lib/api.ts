@@ -46,7 +46,10 @@ export const api = {
   services: async (includeInactive = false) => {
     let s = supabase.from('services').select('*').order('category').order('name')
     if (!includeInactive) s = s.eq('is_active', true)
+    // menu order: most-booked categories first, then anything new (alphabetical)
+    const rank = (c: string) => { const i = ['Relaxation', 'Therapeutic', 'Signature', 'Traditional', 'Express', 'Couples'].indexOf(c); return i < 0 ? 99 : i }
     return (await q<Service[]>(s)).map((r) => num(r, ['price', 'commission_value']))
+      .sort((a, b) => rank(a.category) - rank(b.category) || a.category.localeCompare(b.category) || a.name.localeCompare(b.name, undefined, { numeric: true }))
   },
   saveService: (id: string | null, row: Partial<Service>) =>
     id ? q<Service>(supabase.from('services').update(row).eq('id', id).select().single())

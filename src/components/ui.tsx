@@ -64,7 +64,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function Spinner({ label }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-3 py-14 text-muted">
-      <Loader2 className="h-5 w-5 animate-spin text-gold" /> <span className="text-sm">{label ?? 'Loading…'}</span>
+      <Loader2 className="h-5 w-5 animate-spin text-brand" /> <span className="text-sm">{label ?? 'Loading…'}</span>
     </div>
   )
 }
@@ -72,7 +72,7 @@ export function Spinner({ label }: { label?: string }) {
 export function Empty({ icon, title, hint, action }: { icon?: ReactNode; title: string; hint?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      {icon && <div className="mb-3 text-gold/80">{icon}</div>}
+      {icon && <div className="mb-3 text-brand/80">{icon}</div>}
       <p className="font-semibold">{title}</p>
       {hint && <p className="mt-1 max-w-sm text-sm text-muted">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -113,8 +113,8 @@ export function Avatar({ name, src, size = 44, ring }: { name: string; src?: str
   const style: CSSProperties = { width: size, height: size, fontSize: size * 0.36, boxShadow: ring ? `0 0 0 2px rgb(var(--surface)), 0 0 0 4px rgb(var(${ring}))` : undefined }
   if (src) return <img src={src} alt={name} className="shrink-0 rounded-full object-cover" style={style} />
   return (
-    <div aria-hidden className="flex shrink-0 items-center justify-center rounded-full font-display font-semibold text-gold"
-      style={{ ...style, background: 'linear-gradient(135deg, rgb(var(--gold) / 0.28), rgb(var(--gold) / 0.08))' }}>
+    <div aria-hidden className="flex shrink-0 items-center justify-center rounded-full font-display font-semibold text-brand"
+      style={{ ...style, background: 'linear-gradient(135deg, rgb(var(--brand) / 0.28), rgb(var(--brand) / 0.08))' }}>
       {initials(name)}
     </div>
   )
@@ -124,14 +124,14 @@ export function Stat({ label, value, hint, color, onClick, icon }: { label: stri
   const body = (
     <>
       <div className="flex items-center justify-between gap-2 text-[13px] font-semibold text-muted">
-        <span>{label}</span>{icon && <span className="text-gold/80">{icon}</span>}
+        <span>{label}</span>{icon && <span className="text-brand/80">{icon}</span>}
       </div>
       <div className="tabular mt-1 font-display text-[32px] font-semibold leading-none" style={color ? { color: `rgb(var(${color}))` } : undefined}>{value}</div>
       {hint && <div className="mt-1.5 text-xs text-muted">{hint}</div>}
     </>
   )
   return onClick
-    ? <button onClick={onClick} className="card p-4 text-left transition hover:border-gold/60">{body}</button>
+    ? <button onClick={onClick} className="card p-4 text-left transition hover:border-brand/60">{body}</button>
     : <div className="card p-4">{body}</div>
 }
 
@@ -141,10 +141,10 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { key:
       {tabs.map((t) => (
         <button key={t.key} role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}
           className={cx('flex min-h-[38px] items-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition',
-            value === t.key ? 'bg-gold text-gold-ink' : 'text-muted hover:text-ink')}>
+            value === t.key ? 'bg-brand text-brand-ink' : 'text-muted hover:text-ink')}>
           {t.label}
           {t.count != null && t.count > 0 && (
-            <span className={cx('rounded-full px-1.5 text-[11px]', value === t.key ? 'bg-black/15' : 'bg-gold/20 text-gold')}>{t.count}</span>
+            <span className={cx('rounded-full px-1.5 text-[11px]', value === t.key ? 'bg-black/15' : 'bg-brand/20 text-brand')}>{t.count}</span>
           )}
         </button>
       ))}

@@ -17,7 +17,7 @@ export function ApptStatusBadge({ status }: { status: Appt['status'] }) {
 /** One appointment as a tappable card (used in lists on every role's screens). */
 export function ApptRow({ a, tz, onPick, showDate }: { a: Appt; tz: string; onPick: (a: Appt) => void; showDate?: boolean }) {
   return (
-    <button onClick={() => onPick(a)} className={cx('card flex w-full items-center gap-3 p-3 text-left transition hover:border-gold/60', a.therapist_on_leave && 'border-warn/60')}>
+    <button onClick={() => onPick(a)} className={cx('card flex w-full items-center gap-3 p-3 text-left transition hover:border-brand/60', a.therapist_on_leave && 'border-warn/60')}>
       <div className="tabular w-[52px] shrink-0 text-center leading-tight">
         <div className="font-display text-xl font-semibold">{timeInTz(a.starts_at, tz)}</div>
         <div className="text-[11px] text-muted">{showDate ? prettyDate(dateInTz(a.starts_at, tz)) : timeInTz(a.ends_at, tz)}</div>
@@ -36,7 +36,7 @@ export function ApptRow({ a, tz, onPick, showDate }: { a: Appt; tz: string; onPi
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <div className="flex items-start gap-3 py-2">
-      <span className="mt-0.5 text-gold/80">{icon}</span>
+      <span className="mt-0.5 text-brand/80">{icon}</span>
       <div className="min-w-0 flex-1"><div className="text-xs font-semibold text-muted">{label}</div><div className="text-[15px]">{children}</div></div>
     </div>
   )
@@ -113,7 +113,7 @@ export function AppointmentModal({ appt, onClose, onChanged, startInReschedule }
           )}
           <div className="divide-y divide-line/70">
             <Row icon={<UserRound className="h-4 w-4" />} label={role === 'customer' ? 'Therapist' : 'Customer'}>
-              {role === 'customer' ? appt.therapist_name : <>{appt.customer_name}{appt.customer_phone && <a className="ml-2 text-sm text-gold" href={`tel:${appt.customer_phone}`}>{appt.customer_phone}</a>}</>}
+              {role === 'customer' ? appt.therapist_name : <>{appt.customer_name}{appt.customer_phone && <a className="ml-2 text-sm text-brand" href={`tel:${appt.customer_phone}`}>{appt.customer_phone}</a>}</>}
             </Row>
             <Row icon={<CalendarClock className="h-4 w-4" />} label="When">
               {timeInTz(appt.starts_at, tz)} to {timeInTz(appt.ends_at, tz)} <span className="text-muted">· {duration(appt.duration_min)}</span>
@@ -123,7 +123,7 @@ export function AppointmentModal({ appt, onClose, onChanged, startInReschedule }
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             <Badge>{sourceLabel(appt.source)}</Badge>
-            <Badge color="--gold">{money(appt.price, currency)}</Badge>
+            <Badge color="--brand">{money(appt.price, currency)}</Badge>
             {appt.group_id && <Badge color="--info">Couples booking</Badge>}
             {appt.recurrence_id && <Badge color="--info">Repeats weekly</Badge>}
             {appt.actual_minutes != null && <Badge color="--ok">Actual: {duration(appt.actual_minutes)}</Badge>}
@@ -188,7 +188,7 @@ function Reschedule({ appt, onBack, onDone }: { appt: Appt; onBack: () => void; 
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 md:grid-cols-8">
               {slots.data!.map((s) => (
                 <button key={s.slot} onClick={() => setSlot(s.slot)} aria-pressed={slot === s.slot}
-                  className={cx('tabular min-h-[42px] rounded-lg border text-sm font-semibold transition', slot === s.slot ? 'border-gold bg-gold text-gold-ink' : 'border-line hover:border-gold')}>
+                  className={cx('tabular min-h-[42px] rounded-lg border text-sm font-semibold transition', slot === s.slot ? 'border-brand bg-brand text-brand-ink' : 'border-line hover:border-brand')}>
                   {timeInTz(s.slot, tz)}
                 </button>
               ))}

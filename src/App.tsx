@@ -23,6 +23,7 @@ const TSchedule = lazy(() => import('./pages/therapist/Schedule'))
 const TSessions = lazy(() => import('./pages/therapist/Sessions'))
 const MyLeaves = lazy(() => import('./pages/therapist/Leaves'))
 const MyProfile = lazy(() => import('./pages/therapist/Profile'))
+const CHome = lazy(() => import('./pages/customer/Home'))
 const CBook = lazy(() => import('./pages/customer/Book'))
 const CBookings = lazy(() => import('./pages/customer/Bookings'))
 
@@ -39,12 +40,12 @@ function LocalProgress() {
 export default function App() {
   const a = useAuth()
 
-  if (a.loading) return <Center><Brand name="Spa Manager" />{LOCAL_MODE ? <LocalProgress /> : <Spinner label="Opening…" />}</Center>
+  if (a.loading) return <Center><Brand name="Séréna" tagline="Massage & Wellness" stacked />{LOCAL_MODE ? <LocalProgress /> : <Spinner label="Opening…" />}</Center>
   if (!a.session) return <Login />
   if (!a.profile) {
     return (
       <Center>
-        <Brand name="Spa Manager" />
+        <Brand name="Séréna" tagline="Massage & Wellness" stacked />
         <p className="max-w-sm text-sm text-muted">{a.error ?? 'We could not load your account.'}</p>
         <div className="flex gap-2">
           <Button onClick={() => void a.refresh()}>Try again</Button>
@@ -55,7 +56,7 @@ export default function App() {
   }
 
   const role = a.profile.role
-  const home = role === 'therapist' ? '/t/home' : role === 'customer' ? '/c/book' : '/'
+  const home = role === 'therapist' ? '/t/home' : role === 'customer' ? '/c/home' : '/'
   const mgr = role === 'owner' || role === 'manager'
 
   return (
@@ -88,6 +89,7 @@ export default function App() {
           )}
           {role === 'customer' && (
             <>
+              <Route path="/c/home" element={<CHome />} />
               <Route path="/c/book" element={<CBook />} />
               <Route path="/c/bookings" element={<CBookings />} />
               <Route path="/c/profile" element={<MyProfile />} />

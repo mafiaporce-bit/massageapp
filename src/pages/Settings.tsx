@@ -23,7 +23,7 @@ export default function SettingsPage() {
   const [vals, setVals] = useState<Record<string, string>>({})
   const [branchEdit, setBranchEdit] = useState<Partial<Branch> | null>(null)
   useEffect(() => {
-    setVals({ business_name: String(a.settings.business_name ?? ''), currency: String(a.settings.currency ?? 'AED'), ...Object.fromEntries(NUMBERS.map((n) => [n.key, String(a.settings[n.key] ?? '')])) })
+    setVals({ business_name: String(a.settings.business_name ?? ''), tagline: String(a.settings.tagline ?? ''), currency: String(a.settings.currency ?? 'AED'), ...Object.fromEntries(NUMBERS.map((n) => [n.key, String(a.settings[n.key] ?? '')])) })
   }, [a.settings])
 
   const audit = useLoad(() => (tab === 'audit' ? api.audit() : Promise.resolve([])), [tab])
@@ -33,6 +33,7 @@ export default function SettingsPage() {
     if (!vals.business_name.trim()) throw new Error('Enter the business name')
     const jobs: Promise<void>[] = []
     if (vals.business_name.trim() !== a.settings.business_name) jobs.push(api.setSetting('business_name', vals.business_name.trim()))
+    if ((vals.tagline ?? '').trim() !== (a.settings.tagline ?? '')) jobs.push(api.setSetting('tagline', (vals.tagline ?? '').trim()))
     if (vals.currency.trim().toUpperCase() !== a.settings.currency) jobs.push(api.setSetting('currency', vals.currency.trim().toUpperCase() || 'AED'))
     for (const n of NUMBERS) {
       const v = Number(vals[n.key])
@@ -60,9 +61,10 @@ export default function SettingsPage() {
 
       {tab === 'policies' && (
         <Card className="max-w-2xl p-5">
-          <div className="mb-4 flex items-center gap-2 text-gold"><SlidersHorizontal className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">Business policies</span></div>
+          <div className="mb-4 flex items-center gap-2 text-brand"><SlidersHorizontal className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">Business policies</span></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Business name"><input className="input" value={vals.business_name ?? ''} onChange={(e) => setVals({ ...vals, business_name: e.target.value })} /></Field>
+            <Field label="Tagline" hint="Small line under the name, e.g. Massage & Wellness"><input className="input" maxLength={40} value={vals.tagline ?? ''} onChange={(e) => setVals({ ...vals, tagline: e.target.value })} /></Field>
             <Field label="Currency" hint="Shown before all prices"><input className="input" maxLength={5} value={vals.currency ?? ''} onChange={(e) => setVals({ ...vals, currency: e.target.value })} /></Field>
             {NUMBERS.map((n) => (
               <Field key={n.key} label={`${n.label} (${n.unit})`} hint={n.hint}>
@@ -83,7 +85,7 @@ export default function SettingsPage() {
               <Card key={b.id} className="p-4">
                 <div className="flex items-start justify-between gap-2"><div className="font-display text-2xl font-semibold leading-tight">{b.name}</div>{!b.is_active && <Badge>Inactive</Badge>}</div>
                 <div className="mt-1 text-sm text-muted">{b.address ?? 'No address'}{b.phone ? ` · ${b.phone}` : ''}</div>
-                <div className="mt-2 flex flex-wrap gap-1.5"><Badge color="--gold">Open {hhmm(b.open_time)}–{hhmm(b.close_time)}</Badge><Badge>{b.code}</Badge><Badge>{b.timezone}</Badge></div>
+                <div className="mt-2 flex flex-wrap gap-1.5"><Badge color="--brand">Open {hhmm(b.open_time)}–{hhmm(b.close_time)}</Badge><Badge>{b.code}</Badge><Badge>{b.timezone}</Badge></div>
                 <div className="mt-3"><Button size="sm" onClick={() => setBranchEdit({ ...b, open_time: hhmm(b.open_time), close_time: hhmm(b.close_time) })}>Edit</Button></div>
               </Card>
             ))}
@@ -95,7 +97,7 @@ export default function SettingsPage() {
         <Loadable state={audit}>
           {(rows) => (
             <Card className="overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm text-muted"><ScrollText className="h-4 w-4 text-gold" /> Latest {rows.length} recorded actions. Entries cannot be edited or deleted from the app.</div>
+              <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm text-muted"><ScrollText className="h-4 w-4 text-brand" /> Latest {rows.length} recorded actions. Entries cannot be edited or deleted from the app.</div>
               <div className="table-wrap">
                 <table className="data">
                   <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Branch</th><th>Details</th></tr></thead>
@@ -104,7 +106,7 @@ export default function SettingsPage() {
                       <tr key={r.id}>
                         <td className="whitespace-nowrap text-muted">{new Intl.DateTimeFormat('en-GB', { timeZone: a.branch?.timezone ?? 'Asia/Dubai', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(r.created_at))}</td>
                         <td className="whitespace-nowrap">{staff.data?.find((p) => p.id === r.actor_id)?.full_name ?? (r.actor_id ? 'Customer / other' : 'System')}</td>
-                        <td><Badge color="--gold">{titleCase(r.action.replace('.', ': '))}</Badge></td>
+                        <td><Badge color="--brand">{titleCase(r.action.replace('.', ': '))}</Badge></td>
                         <td className="whitespace-nowrap text-muted">{a.branches.find((b) => b.id === r.branch_id)?.name ?? '—'}</td>
                         <td className="max-w-[420px] truncate text-xs text-muted" title={JSON.stringify(r.details)}>{Object.entries(r.details).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</td>
                       </tr>
@@ -120,7 +122,7 @@ export default function SettingsPage() {
       {tab === 'security' && (
         <div className="grid max-w-4xl gap-4 md:grid-cols-2">
           <Card className="p-5">
-            <div className="mb-3 flex items-center gap-2 text-gold"><ShieldCheck className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">How your data is protected</span></div>
+            <div className="mb-3 flex items-center gap-2 text-brand"><ShieldCheck className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">How your data is protected</span></div>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
               <li>Every rule (who sees what, no double bookings, stock, leave) is enforced inside the database, not just on the screen.</li>
               <li>Therapists see only their own sessions; customers only their own bookings.</li>
@@ -130,7 +132,7 @@ export default function SettingsPage() {
             </ul>
           </Card>
           <Card className="p-5">
-            <div className="mb-3 flex items-center gap-2 text-gold"><RefreshCw className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">Demo mode</span></div>
+            <div className="mb-3 flex items-center gap-2 text-brand"><RefreshCw className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">Demo mode</span></div>
             {a.demo ? (
               <>
                 <p className="text-sm text-muted">Demo mode is <span className="font-semibold text-ink">on</span>. All sample people, bookings and stock are fictional and marked as demo records. Sample bookings for today and the coming week are topped up automatically at sign-in.</p>
@@ -143,7 +145,7 @@ export default function SettingsPage() {
           </Card>
           {LOCAL_MODE && (
             <Card className="p-5 md:col-span-2">
-              <div className="mb-3 flex items-center gap-2 text-gold"><ShieldCheck className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">On-device mode</span></div>
+              <div className="mb-3 flex items-center gap-2 text-brand"><ShieldCheck className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">On-device mode</span></div>
               <p className="text-sm text-muted">No online database is connected yet, so the app runs its own database <span className="font-semibold text-ink">inside this browser</span>. Everything works and is kept after refreshing, but each phone or computer has its own separate copy: a booking made here is not seen on another device.</p>
               <p className="mt-2 text-sm text-muted">To share one database between all staff and customers, connect Supabase (README → Install). The app switches over by itself.</p>
               <div className="mt-3">
@@ -169,7 +171,7 @@ export default function SettingsPage() {
           <Field label="Closes"><input className="input" type="time" value={branchEdit?.close_time ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, close_time: e.target.value })} /></Field>
           <Field label="Time zone" className="col-span-2" hint="e.g. Asia/Dubai"><input className="input" value={branchEdit?.timezone ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, timezone: e.target.value })} /></Field>
           <label className="col-span-2 flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 text-sm">
-            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--gold))]" checked={branchEdit?.is_active ?? true} onChange={(e) => setBranchEdit({ ...branchEdit, is_active: e.target.checked })} />Open for bookings
+            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--brand))]" checked={branchEdit?.is_active ?? true} onChange={(e) => setBranchEdit({ ...branchEdit, is_active: e.target.checked })} />Open for bookings
           </label>
         </div>
       </Modal>

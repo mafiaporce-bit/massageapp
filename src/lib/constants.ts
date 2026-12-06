@@ -55,7 +55,7 @@ export const INVENTORY_CATEGORIES = [
 ]
 export const UNITS = ['bottle', 'ml', 'l', 'piece', 'box', 'pack', 'kg', 'g', 'set', 'pair']
 
-export const LEAVE_COLOR: Record<string, string> = { pending: '--gold', approved: '--ok', rejected: '--danger', cancelled: '--muted' }
+export const LEAVE_COLOR: Record<string, string> = { pending: '--brand', approved: '--ok', rejected: '--danger', cancelled: '--muted' }
 
 export const ROLE_LABEL: Record<string, string> = {
   owner: 'Owner', manager: 'Manager', receptionist: 'Receptionist', therapist: 'Massage Therapist', customer: 'Customer',

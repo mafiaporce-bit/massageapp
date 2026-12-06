@@ -81,7 +81,7 @@ function Inner({ branch }: { branch: Branch }) {
           <div className="flex rounded-lg border border-line p-0.5" role="tablist" aria-label="Calendar view">
             {(['day', 'week', 'month'] as View[]).map((v) => (
               <button key={v} role="tab" aria-selected={view === v} onClick={() => set({ view: v })}
-                className={cx('min-h-[32px] rounded-md px-3 text-sm font-semibold capitalize', view === v ? 'bg-gold text-gold-ink' : 'text-muted')}>{v}</button>
+                className={cx('min-h-[32px] rounded-md px-3 text-sm font-semibold capitalize', view === v ? 'bg-brand text-brand-ink' : 'text-muted')}>{v}</button>
             ))}
           </div>
         </div>
@@ -91,7 +91,7 @@ function Inner({ branch }: { branch: Branch }) {
             {(therapists.data ?? []).map((t) => <option key={t.id} value={t.id}>{t.display_name}</option>)}
           </select>
           <label className="flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border border-line px-3 text-muted">
-            <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-[rgb(var(--gold))]" />
+            <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="accent-[rgb(var(--brand))]" />
             Show cancelled &amp; no-shows
           </label>
           <div className="flex flex-wrap gap-1.5">
@@ -184,7 +184,7 @@ function DayGrid({ branch, date, appts, therapists, schedules, onPick, onNew }: 
                     return (
                       <button key={i} disabled={!working || gone} onClick={() => onNew(label, t.id)} aria-label={`Book ${t.display_name} at ${label}`}
                         style={{ height: ROW, background: working ? undefined : 'repeating-linear-gradient(135deg, rgb(var(--line) / 0.55) 0 1px, transparent 1px 7px)' }}
-                        className={cx('block w-full border-b text-left', i % 2 ? 'border-line/70' : 'border-line/30', working && !gone && 'hover:bg-gold/10', gone && working && 'opacity-60')} />
+                        className={cx('block w-full border-b text-left', i % 2 ? 'border-line/70' : 'border-line/30', working && !gone && 'hover:bg-brand/10', gone && working && 'opacity-60')} />
                     )
                   })}
                   {!sch && <div className="pointer-events-none absolute inset-x-0 top-3 text-center text-[11px] font-semibold uppercase tracking-wider text-muted">Day off</div>}
@@ -230,7 +230,7 @@ function WeekView({ date, tz, appts, onPick, onDay }: { date: string; tz: string
         const d = addDays(start, i)
         const day = appts.filter((a) => dateInTz(a.starts_at, tz) === d)
         return (
-          <Card key={d} className={cx('flex flex-col overflow-hidden', d === today && 'border-gold/60')}>
+          <Card key={d} className={cx('flex flex-col overflow-hidden', d === today && 'border-brand/60')}>
             <button onClick={() => onDay(d)} className="flex items-center justify-between border-b border-line px-3 py-2 text-left hover:bg-raised">
               <span className="font-semibold">{dayName(weekdayOf(d))} <span className="text-muted">{Number(d.slice(8))}</span></span>
               <span className="chip bg-raised text-muted">{day.length}</span>
@@ -274,9 +274,9 @@ function MonthView({ date, tz, appts, onDay }: { date: string; tz: string; appts
           if (i >= 35 && !inMonth && addDays(gridStart, 35).slice(0, 7) !== m0.slice(0, 7)) return null
           return (
             <button key={d} onClick={() => onDay(d)} disabled={!inMonth}
-              className={cx('flex min-h-[64px] flex-col rounded-lg border p-1.5 text-left transition md:min-h-[86px]', inMonth ? 'border-line hover:border-gold' : 'border-transparent opacity-30', d === today && 'border-gold')}
-              style={inMonth && n ? { background: `rgb(var(--gold) / ${0.04 + 0.16 * (n / max)})` } : undefined}>
-              <span className={cx('text-sm font-semibold', d === today && 'text-gold')}>{Number(d.slice(8))}</span>
+              className={cx('flex min-h-[64px] flex-col rounded-lg border p-1.5 text-left transition md:min-h-[86px]', inMonth ? 'border-line hover:border-brand' : 'border-transparent opacity-30', d === today && 'border-brand')}
+              style={inMonth && n ? { background: `rgb(var(--brand) / ${0.04 + 0.16 * (n / max)})` } : undefined}>
+              <span className={cx('text-sm font-semibold', d === today && 'text-brand')}>{Number(d.slice(8))}</span>
               {inMonth && n > 0 && (
                 <span className="mt-auto leading-tight">
                   <span className="tabular block font-display text-xl font-semibold">{n}</span>

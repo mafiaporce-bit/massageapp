@@ -92,8 +92,8 @@ export default function Dashboard() {
               <Stat label="Rooms available" value={`${m.roomsFree} / ${d!.rooms.length}`} icon={<DoorOpen className="h-4 w-4" />} onClick={() => nav('/rooms')} hint={`${m.roomsBusy} occupied`} />
               <Stat label="Low-stock items" value={m.low} color={m.low ? '--warn' : undefined} icon={<Boxes className="h-4 w-4" />} onClick={() => nav('/inventory?filter=low')} hint="at or below minimum" />
               <Stat label="Expiring within 30 days" value={m.expiring} color={m.expiring ? '--warn' : undefined} onClick={() => nav('/inventory?filter=expiring')} hint="including expired" />
-              {mgr && <Stat label="Pending leave requests" value={m.pendingLeave} color={m.pendingLeave ? '--gold' : undefined} icon={<CalendarOff className="h-4 w-4" />} onClick={() => nav('/leave')} hint="waiting for a decision" />}
-              {mgr && <Stat label="Pending stock requests" value={m.pendingStock} color={m.pendingStock ? '--gold' : undefined} icon={<PackageOpen className="h-4 w-4" />} onClick={() => nav('/inventory?tab=requests')} hint="from the team" />}
+              {mgr && <Stat label="Pending leave requests" value={m.pendingLeave} color={m.pendingLeave ? '--brand' : undefined} icon={<CalendarOff className="h-4 w-4" />} onClick={() => nav('/leave')} hint="waiting for a decision" />}
+              {mgr && <Stat label="Pending stock requests" value={m.pendingStock} color={m.pendingStock ? '--brand' : undefined} icon={<PackageOpen className="h-4 w-4" />} onClick={() => nav('/inventory?tab=requests')} hint="from the team" />}
             </div>
 
             <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
@@ -109,7 +109,7 @@ export default function Dashboard() {
               <Card className="p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-2xl font-semibold">Therapist workload today</h2>
-                  <Users className="h-4 w-4 text-gold/80" />
+                  <Users className="h-4 w-4 text-brand/80" />
                 </div>
                 {m.workload.length === 0 ? <Empty title="No therapists yet" /> : (
                   <ul className="space-y-2.5">
@@ -119,7 +119,7 @@ export default function Dashboard() {
                           <span className="flex min-w-0 items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: `rgb(var(${THERAPIST_STATUS[w.status].var}))` }} title={THERAPIST_STATUS[w.status].label} /><span className="truncate font-medium">{w.name}</span></span>
                           <span className="tabular shrink-0 text-muted">{w.sessions} · {duration(w.minutes)}</span>
                         </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-gold transition-all" style={{ width: `${(w.minutes / m.maxMin) * 100}%` }} /></div>
+                        <div className="h-2 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-brand transition-all" style={{ width: `${(w.minutes / m.maxMin) * 100}%` }} /></div>
                       </li>
                     ))}
                   </ul>

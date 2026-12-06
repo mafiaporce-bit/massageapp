@@ -52,7 +52,7 @@ export default function MyLeaves() {
               <Card key={b.leave_type_id} className="p-4">
                 <div className="text-[13px] font-semibold text-muted">{b.name}</div>
                 <div className="tabular mt-1 font-display text-[34px] font-semibold leading-none">{b.remaining}<span className="ml-1 text-base text-muted">days left</span></div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-gold" style={{ width: `${b.entitled ? Math.min(100, (b.used / b.entitled) * 100) : 0}%` }} /></div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-brand" style={{ width: `${b.entitled ? Math.min(100, (b.used / b.entitled) * 100) : 0}%` }} /></div>
                 <div className="mt-1.5 text-xs text-muted">{b.used} used of {b.entitled}{b.pending ? ` · ${b.pending} waiting` : ''}</div>
               </Card>
             ))}

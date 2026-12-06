@@ -67,7 +67,7 @@ export default function Employees() {
                                 {[1, 2, 3, 4, 5, 6, 0].map((wd) => {
                                   const s = days.find((x) => x.weekday === wd)
                                   return (
-                                    <div key={wd} title={s ? `${hhmm(s.start_time)}–${hhmm(s.end_time)}` : 'Day off'} className={cx('rounded-md py-1 text-[10px] leading-tight', s ? 'bg-gold/15 text-gold' : 'bg-raised text-muted')}>
+                                    <div key={wd} title={s ? `${hhmm(s.start_time)}–${hhmm(s.end_time)}` : 'Day off'} className={cx('rounded-md py-1 text-[10px] leading-tight', s ? 'bg-brand/15 text-brand' : 'bg-raised text-muted')}>
                                       <div className="font-bold">{dayName(wd)}</div><div className="tabular">{s ? hhmm(s.start_time) : 'off'}</div>
                                     </div>
                                   )
@@ -126,7 +126,7 @@ function TherapistModal({ t, schedules, onClose, onDone }: { t: Therapist; sched
         {SPECIALIZATIONS.map((s) => {
           const on = specs.includes(s.key)
           return <button key={s.key} aria-pressed={on} onClick={() => setSpecs(on ? specs.filter((x) => x !== s.key) : [...specs, s.key])}
-            className={cx('chip min-h-[36px] border px-3', on ? 'border-gold bg-gold/15 text-gold' : 'border-line text-muted')}>{s.label}</button>
+            className={cx('chip min-h-[36px] border px-3', on ? 'border-brand bg-brand/15 text-brand' : 'border-line text-muted')}>{s.label}</button>
         })}
       </div>
       <span className="label">Weekly hours</span>
@@ -136,7 +136,7 @@ function TherapistModal({ t, schedules, onClose, onDone }: { t: Therapist; sched
           return (
             <div key={wd} className="flex flex-wrap items-center gap-2 rounded-xl border border-line px-3 py-2">
               <label className="flex w-[104px] cursor-pointer items-center gap-2 text-sm font-semibold">
-                <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--gold))]" checked={d.on} onChange={(e) => set(wd, { on: e.target.checked })} />{dayName(wd, true).slice(0, 3)}
+                <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--brand))]" checked={d.on} onChange={(e) => set(wd, { on: e.target.checked })} />{dayName(wd, true).slice(0, 3)}
               </label>
               {d.on ? (
                 <>
@@ -144,7 +144,7 @@ function TherapistModal({ t, schedules, onClose, onDone }: { t: Therapist; sched
                   <span className="text-muted">to</span>
                   <input type="time" aria-label="End" className="input !min-h-[38px] !w-[112px] !py-0" value={d.end} onChange={(e) => set(wd, { end: e.target.value })} />
                   <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-muted">
-                    <input type="checkbox" className="accent-[rgb(var(--gold))]" checked={d.brk} onChange={(e) => set(wd, { brk: e.target.checked })} />Break
+                    <input type="checkbox" className="accent-[rgb(var(--brand))]" checked={d.brk} onChange={(e) => set(wd, { brk: e.target.checked })} />Break
                   </label>
                   {d.brk && (
                     <>

@@ -22,7 +22,7 @@ const MOVES = [
 ]
 const TX_COLOR: Record<string, string> = {
   receive: '--ok', transfer_in: '--ok', issue: '--info', consumption: '--info', transfer_out: '--info',
-  adjust: '--gold', damaged: '--danger', expired: '--danger',
+  adjust: '--brand', damaged: '--danger', expired: '--danger',
 }
 
 export default function Inventory() {
@@ -107,7 +107,7 @@ function Inner({ branch }: { branch: Branch }) {
             <div className="flex rounded-xl border border-line p-1">
               {[['all', 'All'], ['low', `Low stock ${lowN || ''}`], ['expiring', `Expiring ${expN || ''}`]].map(([k, l]) => (
                 <button key={k} onClick={() => setParams(k === 'all' ? {} : { filter: k }, { replace: true })} aria-pressed={filter === k}
-                  className={cx('min-h-[34px] rounded-lg px-3 text-sm font-semibold', filter === k ? 'bg-gold text-gold-ink' : 'text-muted')}>{l}</button>
+                  className={cx('min-h-[34px] rounded-lg px-3 text-sm font-semibold', filter === k ? 'bg-brand text-brand-ink' : 'text-muted')}>{l}</button>
               ))}
             </div>
           </div>
@@ -169,7 +169,7 @@ function Inner({ branch }: { branch: Branch }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge color={r.kind === 'supply' ? '--info' : '--warn'}>{r.kind === 'supply' ? 'Supply request' : r.kind === 'damage' ? 'Damage report' : 'Missing supplies'}</Badge>
-                      <Badge color={r.status === 'pending' ? '--gold' : r.status === 'approved' ? '--ok' : '--danger'} dot>{titleCase(r.status)}</Badge>
+                      <Badge color={r.status === 'pending' ? '--brand' : r.status === 'approved' ? '--ok' : '--danger'} dot>{titleCase(r.status)}</Badge>
                       <span className="text-xs text-muted">{timeAgo(r.created_at)}</span>
                     </div>
                     <div className="mt-1.5 font-semibold">{r.quantity != null ? `${qty(r.quantity)} ${r.unit} of ` : ''}{r.item_name ?? 'Equipment'}</div>
@@ -335,7 +335,7 @@ function AddItemModal({ branch, onClose, onDone }: { branch: Branch; onClose: ()
         <Field label="Opening stock"><input className="input" type="number" min="0" step="any" value={opening} onChange={(e) => setOpening(e.target.value)} /></Field>
         <Field label="Minimum level (alert)"><input className="input" type="number" min="0" step="any" value={min} onChange={(e) => setMin(e.target.value)} /></Field>
         <label className="col-span-2 flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 text-sm">
-          <input type="checkbox" checked={!!f.is_reusable} onChange={(e) => setF({ ...f, is_reusable: e.target.checked })} className="h-4 w-4 accent-[rgb(var(--gold))]" />
+          <input type="checkbox" checked={!!f.is_reusable} onChange={(e) => setF({ ...f, is_reusable: e.target.checked })} className="h-4 w-4 accent-[rgb(var(--brand))]" />
           Reusable (towels, tools, beds). Never deducted after a session.
         </label>
       </div>

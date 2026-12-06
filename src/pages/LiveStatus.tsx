@@ -80,7 +80,7 @@ export default function LiveStatus() {
     <>
       <PageHeader title="Live Therapist Status" subtitle={<span className="inline-flex items-center gap-1.5"><Radio className="h-3.5 w-3.5 text-ok" /> Updates by itself · {branch?.name}{profile?.role === 'owner' ? '' : ''}</span>} />
       <div className="mb-4 flex flex-wrap gap-1.5">
-        <button onClick={() => setFilter('')} className={cx('chip min-h-[34px] border px-3', filter === '' ? 'border-gold text-gold' : 'border-line text-muted')}>All {board.data?.length ?? ''}</button>
+        <button onClick={() => setFilter('')} className={cx('chip min-h-[34px] border px-3', filter === '' ? 'border-brand text-brand' : 'border-line text-muted')}>All {board.data?.length ?? ''}</button>
         {STATUS_ORDER.map((s) => (
           <button key={s} onClick={() => setFilter(filter === s ? '' : s)} aria-pressed={filter === s}
             className={cx('chip min-h-[34px] border px-3 transition', filter === s ? '' : 'opacity-80')}

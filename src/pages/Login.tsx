@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Crown, Flower2, HandHeart, Headset, Moon, ShieldCheck, Sun, UserRound, Users } from 'lucide-react'
+import { Crown, HandHeart, Headset, Moon, ShieldCheck, Sun, UserRound, Users } from 'lucide-react'
+import { Lotus, Wordmark } from '../components/brand'
 import { useAuth } from '../lib/auth'
 import { DEMO_DOMAIN, DEMO_MODE, LOCAL_MODE, demoPassword } from '../lib/supabase'
 import { useLocalStatus } from '../local/status'
@@ -28,6 +29,7 @@ export default function Login() {
   const [info, setInfo] = useState<string | null>(null)
   const local = useLocalStatus()
   const localBusy = LOCAL_MODE && local.phase !== 'ready'
+  const businessName = 'Séréna'   // settings are only readable after sign-in
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -53,25 +55,30 @@ export default function Login() {
 
   return (
     <div className="grid min-h-[100dvh] md:grid-cols-[1.05fr_1fr]">
-      {/* brand panel */}
-      <div className="relative hidden overflow-hidden md:block" style={{ background: 'radial-gradient(120% 90% at 15% 10%, #2a241a 0%, #12110f 55%, #0b0a09 100%)' }}>
-        <div className="absolute inset-0 opacity-[0.07]" style={{ backgroundImage: 'repeating-linear-gradient(115deg, #c9a96a 0 1px, transparent 1px 46px)' }} />
-        <div className="relative flex h-full flex-col justify-between p-12 text-[#f3ede2]">
-          <div className="flex items-center gap-3 text-[#c9a96a]">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#c9a96a]/40"><Flower2 className="h-5 w-5" /></div>
-            <span className="text-[11px] uppercase tracking-[0.3em]">Spa Manager</span>
+      {/* brand panel: the calm room, deep green veil, gold lotus */}
+      <div className="relative hidden overflow-hidden md:block" style={{ background: 'radial-gradient(120% 80% at 80% 100%, #3d5c47 0%, #2b4535 45%, #1d3026 100%)' }}>
+        <Lotus size={620} className="pointer-events-none absolute -bottom-16 -right-40 !text-[#d8b878] opacity-[0.09]" />
+        <svg viewBox="0 0 200 400" className="pointer-events-none absolute -left-6 top-0 h-full opacity-30" fill="none" stroke="#d8b878" strokeWidth="0.8" aria-hidden>
+          <path d="M20 0c30 80 40 200 10 400" />
+          {[40, 90, 140, 190, 240, 290].map((y, i) => <path key={y} d={`M${24 + i * 1.5} ${y}c18-4 30 4 36 20-18 4-30-4-36-20z`} />)}
+          {[65, 115, 165, 215, 265, 315].map((y, i) => <path key={y} d={`M${26 + i * 1.5} ${y}c-14-2-22 6-24 20 14 2 22-6 24-20z`} />)}
+        </svg>
+        <div className="relative flex h-full flex-col justify-between p-12 text-[#f4efe6]">
+          <div className="flex items-center gap-3">
+            <Lotus size={40} className="!text-[#d8b878]" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.3em] text-[#d8b878]">{businessName}</span>
           </div>
           <div>
-            <h1 className="max-w-md text-[54px] font-medium leading-[1.02]">Every room, every therapist, every booking. <span className="text-[#c9a96a]">Calm.</span></h1>
-            <div className="my-7 h-px w-40 bg-gradient-to-r from-[#c9a96a] to-transparent" />
-            <ul className="space-y-2.5 text-[15px] text-[#cfc6b6]">
-              <li>No double bookings — the database itself refuses them</li>
+            <h1 className="max-w-md text-[52px] font-medium leading-[1.03]">Every room, every therapist, every booking. <span className="italic text-[#d8b878]">Calm.</span></h1>
+            <div className="my-7 h-px w-40 bg-gradient-to-r from-[#d8b878] to-transparent" />
+            <ul className="space-y-2.5 text-[15px] text-[#e3ddcf]">
+              <li>No double bookings — the system itself refuses them</li>
               <li>Live therapist and room status</li>
               <li>Leave requests that protect confirmed appointments</li>
               <li>Stock that counts itself down after every session</li>
             </ul>
           </div>
-          <Credit className="text-[11px] text-[#8d8474]" />
+          <Credit className="text-[11px] text-[#cfc7b5]" />
         </div>
       </div>
 
@@ -83,12 +90,12 @@ export default function Login() {
           </button>
         </div>
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center px-5 pb-10">
-          <div className="mb-7 md:hidden">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-gold/40 text-gold" style={{ background: 'rgb(var(--gold) / 0.1)' }}><Flower2 className="h-6 w-6" /></div>
-            <div className="text-[11px] uppercase tracking-[0.3em] text-muted">Spa Manager</div>
+          <div className="mb-8 flex flex-col items-center">
+            <Lotus size={56} />
+            <Wordmark name={businessName} tagline="Massage & Wellness" size="md" />
           </div>
-          <h2 className="text-4xl font-semibold">{mode === 'in' ? 'Welcome back' : 'Create your account'}</h2>
-          <p className="mb-6 mt-1 text-sm text-muted">{mode === 'in' ? 'Sign in to continue.' : 'Book and manage your spa visits online.'}</p>
+          <h2 className="text-center text-[34px] font-semibold md:text-left">{mode === 'in' ? 'Welcome back' : 'Create your account'}</h2>
+          <p className="mb-6 mt-1 text-center text-sm text-muted md:text-left">{mode === 'in' ? 'Sign in to continue.' : 'Book and manage your spa visits online.'}</p>
 
           <form onSubmit={submit} className="space-y-3.5" noValidate>
             {mode === 'up' && (
@@ -108,7 +115,7 @@ export default function Login() {
             </Button>
           </form>
 
-          <button className="mt-4 text-sm font-semibold text-gold hover:underline" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr(null) }}>
+          <button className="mt-4 text-sm font-semibold text-brand hover:underline" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setErr(null) }}>
             {mode === 'in' ? 'New customer? Create an account' : 'Already have an account? Sign in'}
           </button>
           <p className="mt-1 text-xs text-muted">Staff accounts are set up by the spa owner.</p>
@@ -121,8 +128,8 @@ export default function Login() {
               <div className="grid grid-cols-2 gap-2">
                 {DEMO.map((d) => (
                   <button key={d.key} disabled={!!busy || localBusy} onClick={() => void demo(d.key)}
-                    className="card flex min-h-[56px] items-center gap-2.5 px-3 py-2 text-left transition hover:border-gold/60 disabled:opacity-50 last:col-span-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gold" style={{ background: 'rgb(var(--gold) / 0.12)' }}>{d.icon}</span>
+                    className="card flex min-h-[56px] items-center gap-2.5 px-3 py-2 text-left transition hover:border-brand/60 disabled:opacity-50 last:col-span-2">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">{d.icon}</span>
                     <span className="min-w-0 leading-tight">
                       <span className="block text-sm font-semibold">{busy === d.key ? 'Signing in…' : d.label}</span>
                       <span className="block truncate text-xs text-muted">{d.hint}</span>
@@ -131,7 +138,7 @@ export default function Login() {
                 ))}
               </div>
               {LOCAL_MODE && local.phase !== 'ready' && (
-                <p role="status" className={`mt-3 rounded-lg border px-3 py-2 text-center text-xs ${local.phase === 'error' ? 'border-danger/30 bg-danger/10 text-danger' : 'border-gold/30 text-gold'}`}>{local.message}</p>
+                <p role="status" className={`mt-3 rounded-lg border px-3 py-2 text-center text-xs ${local.phase === 'error' ? 'border-danger/30 bg-danger/10 text-danger' : 'border-brand/30 text-brand'}`}>{local.message}</p>
               )}
               <p className="mt-3 text-center text-xs text-muted">Demo mode: all people and figures are fictional sample data.{LOCAL_MODE ? ' Data is saved on this device only.' : ''}</p>
             </div>

@@ -92,7 +92,7 @@ export default function TherapistHome() {
 
               {/* customer waiting */}
               {!current && waiting.map((a) => (
-                <Card key={a.id} className="border-gold/60 p-4">
+                <Card key={a.id} className="border-brand/60 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <Badge color="--st-reserved" dot>Customer has arrived</Badge>
