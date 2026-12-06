@@ -40,6 +40,11 @@
 6. Keep the GitHub repo private. Rotate the Supabase keys if they are ever shared by mistake.
 7. In Supabase → Advisors, review any security warnings after each database change.
 
+## On-device mode
+Without Supabase, the database runs inside the browser. The same rules (RLS, functions) still decide what
+each signed-in role can see and do, but the data file is on that device: anyone with access to the device's
+browser could read it with developer tools. Use it for demos and trials, not for real customer records.
+
 ## Known limits (Part 1)
 - Two-step sign-in is available in Supabase but has no in-app set-up screen yet.
 - The demo password is public by design; never reuse demo accounts for real work.

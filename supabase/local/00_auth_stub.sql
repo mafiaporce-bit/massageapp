@@ -1,5 +1,5 @@
--- Minimal stand-in for the parts of Supabase the migrations rely on, so the
--- real migrations and seed can run on a plain Postgres during tests.
+-- Minimal stand-in for the parts of Supabase the migrations rely on (auth schema, roles,
+-- auth.uid()). Used by the tests and by the in-browser database mode. Not used on real Supabase.
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;

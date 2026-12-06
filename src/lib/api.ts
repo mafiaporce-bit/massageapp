@@ -2,7 +2,7 @@
 // Reads of simple tables go straight to the table (filtered by the database's
 // row rules); anything that changes bookings, stock, leave or people goes
 // through a database function that checks every rule.
-import { supabase } from './supabase'
+import { LOCAL_MODE, localFiles, supabase } from './supabase'
 import type {
   Appt, AuditLog, BoardRow, Branch, Customer, InventoryItem, LeaveBalance, LeaveImpact, LeaveRequest, LeaveType,
   Notification, Recommendation, Room, Schedule, Service, StockRequest, StockRow, StockTx, Therapist, Profile, Attendance,
@@ -175,11 +175,13 @@ export const api = {
   uploadLeaveDoc: async (userId: string, file: File) => {
     const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
     const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+    if (LOCAL_MODE) { await localFiles.save(path, file); return path }
     const { error } = await supabase.storage.from('leave-docs').upload(path, file, { contentType: file.type, upsert: false })
     if (error) throw new Error(friendly(error))
     return path
   },
   leaveDocUrl: async (path: string) => {
+    if (LOCAL_MODE) return localFiles.url(path)
     const { data, error } = await supabase.storage.from('leave-docs').createSignedUrl(path, 300)
     if (error) throw new Error(friendly(error))
     return data.signedUrl

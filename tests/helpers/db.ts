@@ -12,7 +12,7 @@ export let db: PGlite
 
 export async function setupDb(withSeed = true) {
   db = new PGlite({ extensions: { btree_gist, pgcrypto } })
-  await db.exec(fs.readFileSync(path.join(root, 'tests/helpers/supabase_stub.sql'), 'utf8'))
+  await db.exec(fs.readFileSync(path.join(root, 'supabase/local/00_auth_stub.sql'), 'utf8'))
   await db.exec('set search_path = public, extensions')
   const dir = path.join(root, 'supabase/migrations')
   for (const f of fs.readdirSync(dir).sort()) await db.exec(fs.readFileSync(path.join(dir, f), 'utf8'))

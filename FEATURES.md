@@ -68,6 +68,9 @@
 - In-app two-step sign-in set-up.
 
 ## Limitations to know about
+- **On-device mode** (no Supabase connected): everything works, but data lives in that one browser. Staff on
+  different devices do not see each other's changes; clearing the browser's site data erases it. Live
+  updates work between tabs of the same browser only. Connect Supabase for real multi-user use.
 - Photos: people and products show initials / no photo (photo upload comes in Part 2).
 - Online payment is not included; customers pay at the spa.
 - A session cannot run past midnight; bookings must fit inside branch opening hours.

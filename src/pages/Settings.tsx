@@ -3,10 +3,10 @@ import { Building2, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal } from
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/hooks'
-import { supabase } from '../lib/supabase'
+import { LOCAL_MODE, localFiles, supabase } from '../lib/supabase'
 import { hhmm, titleCase } from '../lib/format'
 import type { Branch } from '../lib/types'
-import { ActionButton, Badge, Button, Card, Field, Loadable, Modal, PageHeader, Tabs } from '../components/ui'
+import { ActionButton, Badge, Button, Card, Field, Loadable, Modal, PageHeader, Tabs, useAsk } from '../components/ui'
 
 const NUMBERS: { key: string; label: string; hint: string; unit: string }[] = [
   { key: 'cancellation_hours', label: 'Customer cancellation notice', unit: 'hours', hint: 'Customers can cancel or reschedule online until this long before the start' },
@@ -18,6 +18,7 @@ const NUMBERS: { key: string; label: string; hint: string; unit: string }[] = [
 
 export default function SettingsPage() {
   const a = useAuth()
+  const ask = useAsk()
   const [tab, setTab] = useState<'policies' | 'branches' | 'audit' | 'security'>('policies')
   const [vals, setVals] = useState<Record<string, string>>({})
   const [branchEdit, setBranchEdit] = useState<Partial<Branch> | null>(null)
@@ -140,6 +141,20 @@ export default function SettingsPage() {
               </>
             ) : <p className="text-sm text-muted">Demo mode is off. This database holds real records only.</p>}
           </Card>
+          {LOCAL_MODE && (
+            <Card className="p-5 md:col-span-2">
+              <div className="mb-3 flex items-center gap-2 text-gold"><ShieldCheck className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">On-device mode</span></div>
+              <p className="text-sm text-muted">No online database is connected yet, so the app runs its own database <span className="font-semibold text-ink">inside this browser</span>. Everything works and is kept after refreshing, but each phone or computer has its own separate copy: a booking made here is not seen on another device.</p>
+              <p className="mt-2 text-sm text-muted">To share one database between all staff and customers, connect Supabase (README → Install). The app switches over by itself.</p>
+              <div className="mt-3">
+                <ActionButton variant="danger" done="Fresh demo data loaded" onAction={async () => {
+                  if (!(await ask({ title: 'Reset all data on this device?', body: 'Everything on this device goes back to the original demo data. This cannot be undone.', confirm: 'Reset', danger: true }))) return
+                  await localFiles.reset()
+                  await a.refresh()
+                }}>Reset demo data on this device</ActionButton>
+              </div>
+            </Card>
+          )}
         </div>
       )}
 

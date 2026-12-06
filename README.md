@@ -23,7 +23,15 @@ tests/                 automated tests (workflows, race test, browser smoke test
 scripts/               local database + local test backend + smoke test runner
 ```
 
-## Install (about 15 minutes)
+## Quick start: no setup needed (on-device mode)
+Deploy as it is (Netlify: build `npm run build`, publish `dist`) or run `npm install && npm run dev`.
+With no Supabase settings, the app runs its own database **inside the browser**, with the demo data and
+one-tap demo logins. The first visit sets it up (about 5–15 seconds, plus a one-time ~6 MB download of the
+database engine); after that it opens in a few seconds and keeps all changes, even offline.
+**Limit:** each phone, tablet or browser has its own separate copy of the data. For one shared database for
+all staff and customers, connect Supabase (below); the app switches over by itself.
+
+## Install with Supabase (shared online database, about 15 minutes)
 
 ### 1. Create the database
 1. Create a project at supabase.com (choose the region nearest the spa, e.g. Mumbai for the UAE).

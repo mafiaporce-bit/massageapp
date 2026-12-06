@@ -7,7 +7,8 @@ Massage spa management system: bookings, live therapist/room status, leave, inve
 (owner, manager, receptionist, therapist, customer), multi-branch. Built by Jim (JPSums) to sell to spas.
 
 - **Stack:** React 18 + TypeScript + Tailwind 3 + Vite 5 (PWA) · Supabase (Postgres, Auth, Realtime, Storage)
-- **Hosting:** Netlify (`netlify.toml`). **Database:** Supabase project `spa-manager` (not created yet — see README "Install").
+- **Hosting:** Netlify (`netlify.toml`). **Database:** none connected yet → the app runs in **on-device mode** (below).
+  Supabase project `spa-manager` comes later (README "Install").
 - **GitHub repo:** `mafiaporce-bit/massageapp` (keep it private).
 - **Status:** Part 1 done. Part 2 (money, reports, dashboards, AI assistant…) is listed in `FEATURES.md`.
 
@@ -72,16 +73,26 @@ notifications, audit_logs, settings`.
 - Fonts: Cormorant Garamond (headings, `font-display`) + Manrope (text). Buttons/inputs are at least 44px tall.
 - Tailwind only keeps classes written out in full. Do not build class names with `${}`.
 
+## On-device mode (no Supabase yet)
+- No `VITE_SUPABASE_URL` → `LOCAL_MODE` (`lib/supabase.ts`). The app runs the **same migrations + seed** inside
+  the browser with PGlite (Postgres in WebAssembly, in a worker, saved in IndexedDB `idb://spa-manager`).
+- `src/local/engine.ts` answers supabase-js requests (sign-in, REST, rpc) on the device, as the signed-in user
+  with RLS. Writes are saved to storage before answering. `src/local/status.ts` = progress + change events.
+- Demo logins always on; password read from `seed.sql`. Data is per device/browser. Settings → reset button.
+- When the database code changes, each device rebuilds its demo database automatically (version hash).
+- `supabase/local/00_auth_stub.sql` (auth stand-in, also used by tests), `10_local_files.sql` (leave documents).
+- Adding the two Supabase values switches to the shared online database with no code change.
+
 ## Data and storage
-- Everything is in Supabase Postgres. The browser stores only the theme and the owner's chosen branch.
+- Online: Supabase Postgres. On-device: PGlite in the browser. The browser also stores theme and chosen branch.
 - Live updates: `useRealtime([...tables], reload)` + a 30–60 s fallback refresh.
 - Leave documents: private bucket `leave-docs`, path `<user id>/<file>`.
 
 ## Tests and checks
 - `npm test` — 42 workflow tests on the real migrations + seed in an in-memory Postgres (PGlite). No setup needed.
 - `TEST_DATABASE_URL=… npm test` — also runs the simultaneous-booking race test on a real Postgres.
-- `scripts/smoke.sh` — browser smoke test (every role and screen, PC + phone, plus a full booking → session flow)
-  using `scripts/local-backend.mjs` (a local stand-in for Supabase, development only).
+- `scripts/smoke.sh` — builds in on-device mode and runs `tests/e2e/smoke.mjs` in Chrome: every role and screen
+  (PC + phone), booking → check-in → session → stock, leave decision, stock, online booking, data kept after reload.
 - `npm run build` — type-check + production build.
 
 ## Release steps

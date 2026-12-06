@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './lib/auth'
-import { isConfigured } from './lib/supabase'
+import { LOCAL_MODE } from './lib/supabase'
+import { useLocalStatus } from './local/status'
 import { Layout, Brand } from './components/Layout'
 import { Button, Spinner } from './components/ui'
 import Login from './pages/Login'
@@ -29,23 +30,16 @@ function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 p-6 text-center">{children}</div>
 }
 
+function LocalProgress() {
+  const s = useLocalStatus()
+  if (s.phase === 'error') return <p className="max-w-sm text-sm text-danger">{s.message}</p>
+  return <Spinner label={s.phase === 'ready' ? 'Opening…' : s.message} />
+}
+
 export default function App() {
   const a = useAuth()
 
-  if (!isConfigured) {
-    return (
-      <Center>
-        <Brand name="Spa Manager" />
-        <div className="card max-w-md p-6 text-left text-sm">
-          <p className="mb-2 font-semibold">One step left: connect the database</p>
-          <p className="text-muted">Create a file named <code>.env</code> next to <code>package.json</code> with your Supabase project's
-            URL and public key (see <code>.env.example</code>), then restart. On Netlify, add the same two values under
-            Site configuration → Environment variables and redeploy.</p>
-        </div>
-      </Center>
-    )
-  }
-  if (a.loading) return <Center><Brand name="Spa Manager" /><Spinner label="Opening…" /></Center>
+  if (a.loading) return <Center><Brand name="Spa Manager" />{LOCAL_MODE ? <LocalProgress /> : <Spinner label="Opening…" />}</Center>
   if (!a.session) return <Login />
   if (!a.profile) {
     return (

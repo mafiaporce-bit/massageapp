@@ -5,6 +5,7 @@ import {
   Menu, Moon, Radio, Settings, Sparkles, Sun, User, Users, UserCog, CalendarPlus, CalendarCheck,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
+import { LOCAL_MODE } from '../lib/supabase'
 import { api } from '../lib/api'
 import { useLoad, useRealtime } from '../lib/hooks'
 import { ROLE_LABEL } from '../lib/constants'
@@ -127,7 +128,7 @@ export function Layout({ children }: { children: ReactNode }) {
               ) : a.branch && staff || role === 'therapist' ? <span className="text-sm font-semibold text-muted">{a.branch?.name}</span> : null}
             </div>
             <div className="flex-1" />
-            {a.demo && <span className="chip shrink-0 whitespace-nowrap border border-gold/40 text-gold" title="Fictional sample data"><span className="sm:hidden">DEMO</span><span className="hidden sm:inline">DEMO DATA</span></span>}
+            {a.demo && <span className="chip shrink-0 whitespace-nowrap border border-gold/40 text-gold" title={LOCAL_MODE ? 'Fictional sample data, saved on this device only' : 'Fictional sample data'}><span className="sm:hidden">DEMO</span><span className="hidden sm:inline">DEMO DATA</span></span>}
             <button className="btn btn-ghost btn-sm !px-2" onClick={toggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
               {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>

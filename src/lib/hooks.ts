@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { supabase } from './supabase'
+import { LOCAL_MODE, supabase } from './supabase'
+import { localChanges } from '../local/status'
 
 /** Load data, with loading / error state and a reload function. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
@@ -38,12 +39,17 @@ export function useRealtime(tables: string[], onChange: () => void, enabled = tr
     if (!enabled) return
     let timer: ReturnType<typeof setTimeout> | undefined
     const fire = () => { clearTimeout(timer); timer = setTimeout(() => cb.current(), 350) }
-    const ch = supabase.channel(`live-${key}-${++channelSeq}`)
-    for (const t of key.split(',')) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, fire)
-    ch.subscribe()
     // safety net: refresh when the tab becomes visible again
     const vis = () => { if (document.visibilityState === 'visible') fire() }
     document.addEventListener('visibilitychange', vis)
+    if (LOCAL_MODE) {
+      // on-device database: refresh after any change in this or another open tab
+      localChanges.addEventListener('change', fire)
+      return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', vis); localChanges.removeEventListener('change', fire) }
+    }
+    const ch = supabase.channel(`live-${key}-${++channelSeq}`)
+    for (const t of key.split(',')) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, fire)
+    ch.subscribe()
     return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', vis); void supabase.removeChannel(ch) }
   }, [key, enabled])
 }

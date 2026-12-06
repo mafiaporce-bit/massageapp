@@ -24,12 +24,21 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The app shell works offline; live data always comes from the server.
+        // The app shell works offline. The on-device database engine (large files) is
+        // downloaded once when first needed and then kept in the cache.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['**/pglite*', '**/engine-*', '**/*.worker-*'],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: '/index.html',
-        runtimeCaching: [],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => /\/assets\/.*\.(wasm|data|gz)$/.test(url.pathname) || /\/assets\/(pglite|engine|.*worker).*\.js$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'on-device-db', expiration: { maxEntries: 20 } },
+        }],
       },
     }),
   ],
+  optimizeDeps: { exclude: ['@electric-sql/pglite'] },
+  worker: { format: 'es' },
   build: { sourcemap: false, chunkSizeWarningLimit: 900 },
 })

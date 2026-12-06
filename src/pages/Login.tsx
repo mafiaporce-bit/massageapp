@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Crown, Flower2, HandHeart, Headset, Moon, ShieldCheck, Sun, UserRound, Users } from 'lucide-react'
 import { useAuth } from '../lib/auth'
-import { DEMO_DOMAIN, DEMO_MODE, DEMO_PASSWORD } from '../lib/supabase'
+import { DEMO_DOMAIN, DEMO_MODE, LOCAL_MODE, demoPassword } from '../lib/supabase'
+import { useLocalStatus } from '../local/status'
 import { Button, Credit, Field, useToast } from '../components/ui'
 import { useTheme } from '../components/Layout'
 
@@ -25,6 +26,8 @@ export default function Login() {
   const [busy, setBusy] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
+  const local = useLocalStatus()
+  const localBusy = LOCAL_MODE && local.phase !== 'ready'
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -45,7 +48,7 @@ export default function Login() {
 
   const demo = async (key: string) => {
     setErr(null); setBusy(key)
-    try { await a.signIn(key + DEMO_DOMAIN, DEMO_PASSWORD) } catch (ex) { toast.error(ex) } finally { setBusy(null) }
+    try { await a.signIn(key + DEMO_DOMAIN, await demoPassword()) } catch (ex) { toast.error(ex) } finally { setBusy(null) }
   }
 
   return (
@@ -100,7 +103,7 @@ export default function Login() {
             </Field>
             {err && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{err}</p>}
             {info && <p className="rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-sm text-ok">{info}</p>}
-            <Button type="submit" variant="primary" className="w-full" busy={busy === 'form'} disabled={!email || !password}>
+            <Button type="submit" variant="primary" className="w-full" busy={busy === 'form'} disabled={!email || !password || localBusy}>
               {mode === 'in' ? 'Sign in' : 'Create account'}
             </Button>
           </form>
@@ -117,7 +120,7 @@ export default function Login() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {DEMO.map((d) => (
-                  <button key={d.key} disabled={!!busy} onClick={() => void demo(d.key)}
+                  <button key={d.key} disabled={!!busy || localBusy} onClick={() => void demo(d.key)}
                     className="card flex min-h-[56px] items-center gap-2.5 px-3 py-2 text-left transition hover:border-gold/60 disabled:opacity-50 last:col-span-2">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gold" style={{ background: 'rgb(var(--gold) / 0.12)' }}>{d.icon}</span>
                     <span className="min-w-0 leading-tight">
@@ -127,7 +130,10 @@ export default function Login() {
                   </button>
                 ))}
               </div>
-              <p className="mt-3 text-center text-xs text-muted">Demo mode: all people and figures are fictional sample data.</p>
+              {LOCAL_MODE && local.phase !== 'ready' && (
+                <p role="status" className={`mt-3 rounded-lg border px-3 py-2 text-center text-xs ${local.phase === 'error' ? 'border-danger/30 bg-danger/10 text-danger' : 'border-gold/30 text-gold'}`}>{local.message}</p>
+              )}
+              <p className="mt-3 text-center text-xs text-muted">Demo mode: all people and figures are fictional sample data.{LOCAL_MODE ? ' Data is saved on this device only.' : ''}</p>
             </div>
           )}
           <Credit className="mt-8 text-center text-[11px] text-muted/80 md:hidden" />
