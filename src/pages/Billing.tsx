@@ -145,7 +145,7 @@ export default function Billing() {
                           <div className="tabular w-12 shrink-0 text-center font-display text-lg font-semibold">{timeInTz(u.starts_at, tz)}</div>
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-semibold">{u.customer_name}</div>
-                            <div className="truncate text-xs text-muted">{u.service_name} · {u.therapist_name}{u.group_id ? ' · couples' : ''}</div>
+                            <div className="truncate text-xs text-muted">{u.service_name} · {u.therapist_name}{u.group_id ? ' · group' : ''}</div>
                           </div>
                           <Badge color={APPT_STATUS[u.status as keyof typeof APPT_STATUS]?.var ?? '--muted'}>{APPT_STATUS[u.status as keyof typeof APPT_STATUS]?.label ?? u.status}</Badge>
                           <Button size="sm" variant="primary" onClick={() => void billAppt(u.id)}>Bill</Button>

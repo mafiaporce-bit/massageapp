@@ -1,17 +1,25 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { CalendarPlus, History, Pencil, Search, UserPlus, Users, Wallet } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useDebounced, useLoad } from '../lib/hooks'
 import { money, prettyDate } from '../lib/format'
 import type { Appt, Customer } from '../lib/types'
-import { ActionButton, Avatar, Badge, Button, Card, Empty, Field, Loadable, Modal, PageHeader, Spinner } from '../components/ui'
+import { ActionButton, Avatar, Badge, Button, Card, Empty, Field, Loadable, Modal, PageHeader, Spinner, Tabs } from '../components/ui'
+import { CareNoteEditor, DuplicatesPanel, FeedbackPanel, WaitlistPanel } from '../components/CustomerCare'
+import { isManager } from '../lib/auth'
 import { AppointmentModal, ApptRow } from '../components/AppointmentModal'
 import { BookingModal } from '../components/BookingModal'
 import { WalletView } from '../components/WalletView'
 
+type Tab = 'list' | 'feedback' | 'waitlist' | 'duplicates'
+
 export default function Customers() {
-  const { branch, branches, currency } = useAuth()
+  const { branch, branches, currency, profile } = useAuth()
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'list')
+  useEffect(() => { const t = params.get('tab') as Tab | null; if (t) setTab(t) }, [params])
   const [search, setSearch] = useState('')
   const term = useDebounced(search, 250)
   const [edit, setEdit] = useState<Partial<Customer> | null>(null)
@@ -38,6 +46,12 @@ export default function Customers() {
     <>
       <PageHeader title="Customers" subtitle="Search, register and review visit history"
         actions={<Button variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={() => setEdit({ home_branch_id: branch?.id })}>Register customer</Button>} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'list', label: 'Customers' }, { key: 'feedback', label: 'Feedback' }, { key: 'waitlist', label: 'Waiting list' },
+        ...(isManager(profile?.role) ? [{ key: 'duplicates' as Tab, label: 'Duplicates' }] : [])]} />
+      {tab === 'feedback' && <FeedbackPanel />}
+      {tab === 'waitlist' && <WaitlistPanel />}
+      {tab === 'duplicates' && <DuplicatesPanel onMerged={() => void list.reload(true)} />}
+      {tab === 'list' && <>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
         <input className="input !pl-9" placeholder="Search by name, phone or email…" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -72,6 +86,7 @@ export default function Customers() {
           </>
         )}
       </Loadable>
+      </>}
 
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? 'Edit customer' : 'Register customer'}
         footer={<><Button variant="ghost" onClick={() => setEdit(null)}>Cancel</Button><ActionButton variant="primary" onAction={save} done="Customer saved">Save</ActionButton></>}>
@@ -92,6 +107,7 @@ export default function Customers() {
           <Field label="Service preferences / notes" className="col-span-2" hint="Front desk only. Therapists do not see this.">
             <textarea className="input" value={edit?.notes ?? ''} maxLength={500} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
           </Field>
+          {edit?.id && <div className="col-span-2"><CareNoteEditor customerId={edit.id} /></div>}
         </div>
       </Modal>
 

@@ -1,13 +1,13 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Coffee, LogIn, LogOut, PackagePlus, Play, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AlertTriangle, CheckCircle2, Coffee, KeyRound, LogIn, LogOut, PackagePlus, Play, Sparkles } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useInterval, useLoad, useNow, useRealtime } from '../../lib/hooks'
 import { countdown, dayRange, hours, prettyDate, timeInTz, todayIn } from '../../lib/format'
 import { THERAPIST_STATUS } from '../../lib/constants'
 import type { Appt } from '../../lib/types'
-import { ActionButton, Badge, Button, Card, Empty, Loadable, PageHeader, Stat, useToast } from '../../components/ui'
+import { ActionButton, Badge, Button, Card, Empty, Loadable, PageHeader, Stat, useAsk, useToast } from '../../components/ui'
 import { AppointmentModal, ApptRow } from '../../components/AppointmentModal'
 import { StockRequestModal } from '../../components/StockRequestModal'
 
@@ -31,6 +31,31 @@ export default function TherapistHome() {
   useRealtime(['appointments', 'attendance', 'rooms'], () => void data.reload(true))
   useInterval(() => void data.reload(true), 45_000)
   const reload = () => data.reload(true)
+  const ask = useAsk()
+  const [params, setParams] = useSearchParams()
+  const usedCode = useRef(false)
+
+  const checkIn = async (code?: string | null) => {
+    const r = await api.attendanceIn(code)
+    toast.ok(r.qr ? 'Checked in with the reception code. Have a good shift!' : 'Checked in. Have a good shift!')
+    if (r.late_minutes) toast.info(`Recorded as ${r.late_minutes} minutes late`)
+    await reload()
+  }
+  // opened from the QR code at reception: /t/home?checkin=123456
+  useEffect(() => {
+    const code = params.get('checkin')
+    if (!code || usedCode.current || !data.data) return
+    usedCode.current = true
+    params.delete('checkin'); setParams(params, { replace: true })
+    if (data.data.att?.check_in_at) { toast.info('You are already checked in today'); return }
+    checkIn(code).catch((e) => toast.error(e))
+  }, [params, data.data]) // eslint-disable-line
+  const withCode = async () => {
+    const c = await ask({ title: 'Check in with the reception code', confirm: 'Check in', body: 'Type the 6-digit code shown at reception, or scan its QR code with your phone camera.',
+      input: { label: 'Code', required: true, placeholder: '123456' } })
+    if (typeof c !== 'string') return
+    try { await checkIn(c.replace(/\D/g, '')) } catch (e) { toast.error(e) }
+  }
 
   if (!therapist) return <Empty title="Your therapist record is not set up yet" hint="Please ask your manager." />
 
@@ -64,7 +89,8 @@ export default function TherapistHome() {
                     {att?.check_in_at && <div className="mt-1 text-xs text-muted">Checked in {timeInTz(att.check_in_at, tz)}{att.check_out_at ? ` · out ${timeInTz(att.check_out_at, tz)}` : ''}{att.break_minutes ? ` · breaks ${att.break_minutes} min` : ''}</div>}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {!att?.check_in_at && <ActionButton variant="primary" icon={<LogIn className="h-4 w-4" />} done="Checked in. Have a good shift!" onAction={async () => { const r = await api.attendanceIn(); if (r.late_minutes) toast.info(`Recorded as ${r.late_minutes} minutes late`); await reload() }}>Check in</ActionButton>}
+                    {!att?.check_in_at && <ActionButton variant="primary" icon={<LogIn className="h-4 w-4" />} onAction={() => checkIn()}>Check in</ActionButton>}
+                    {!att?.check_in_at && <Button icon={<KeyRound className="h-4 w-4" />} onClick={() => void withCode()}>Use code</Button>}
                     {checkedIn && <ActionButton icon={<Coffee className="h-4 w-4" />} onAction={async () => { const b = await api.toggleBreak(); toast.ok(b ? 'Break started' : 'Welcome back'); await reload() }}>{onBreak ? 'End break' : 'Start break'}</ActionButton>}
                     {checkedIn && <ActionButton icon={<LogOut className="h-4 w-4" />} done="Checked out. See you next time!" onAction={async () => { await api.attendanceOut(); await reload() }}>Check out</ActionButton>}
                   </div>

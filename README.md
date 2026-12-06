@@ -82,7 +82,16 @@ Every demo row is marked `is_demo = true`. Today's sample bookings are topped up
 Easiest and safest: create a **fresh** Supabase project and run the migrations without the seed.
 To clean an existing one, run in the SQL Editor (deletes demo rows only):
 ```sql
--- billing first (it points at bookings, customers and stock)
+-- Part 2B extras first (team schedule, customer care, laundry and orders)
+delete from feedback where branch_id in (select id from branches where is_demo);
+delete from waitlist where branch_id in (select id from branches where is_demo);
+delete from customer_care_notes where customer_id in (select id from customers where is_demo);
+delete from shift_requests where branch_id in (select id from branches where is_demo);
+delete from shift_overrides where therapist_id in (select id from therapists where is_demo);
+delete from holidays where branch_id in (select id from branches where is_demo);
+delete from purchase_orders where branch_id in (select id from branches where is_demo);   -- lines go with them
+delete from laundry_batches where branch_id in (select id from branches where is_demo);
+-- billing next (it points at bookings, customers and stock)
 delete from commission_statements where branch_id in (select id from branches where is_demo);
 delete from therapist_pay where therapist_id in (select id from therapists where is_demo);
 delete from loyalty_transactions where customer_id in (select id from customers where is_demo);

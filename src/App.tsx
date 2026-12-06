@@ -33,6 +33,8 @@ const Commission = lazy(() => import('./pages/Commission'))
 const Revenue = lazy(() => import('./pages/Revenue'))
 const Reports = lazy(() => import('./pages/Reports'))
 const TEarnings = lazy(() => import('./pages/therapist/Earnings'))
+const Team = lazy(() => import('./pages/Team'))
+const Assistant = lazy(() => import('./pages/Assistant'))
 
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 p-6 text-center">{children}</div>
@@ -81,6 +83,7 @@ export default function App() {
               <Route path="/services" element={<Services />} />
               <Route path="/billing" element={<Billing />} />
               <Route path="/offers" element={<Offers />} />
+              <Route path="/team" element={<Team />} />
               {mgr && <Route path="/commission" element={<Commission />} />}
               {mgr && <Route path="/revenue" element={<Revenue />} />}
               {mgr && <Route path="/reports" element={<Reports />} />}
@@ -110,6 +113,7 @@ export default function App() {
             </>
           )}
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/assistant" element={<Assistant />} />
           <Route path="*" element={<Navigate to={home} replace />} />
         </Routes>
       </Suspense>

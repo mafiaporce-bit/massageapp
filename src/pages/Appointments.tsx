@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, AlertTriangle } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, AlertTriangle, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useInterval, useLoad, useRealtime } from '../lib/hooks'
@@ -13,6 +13,7 @@ import type { Appt, ApptStatus, Branch, Therapist } from '../lib/types'
 import { Avatar, Button, Card, Empty, ErrorNote, PageHeader, Spinner, cx } from '../components/ui'
 import { AppointmentModal, ApptRow } from '../components/AppointmentModal'
 import { BookingModal, type BookingInitial } from '../components/BookingModal'
+import { GroupBookingModal } from '../components/CustomerCare'
 
 type View = 'day' | 'week' | 'month'
 const LIVE: ApptStatus[] = ['confirmed', 'checked_in', 'in_progress', 'completed']
@@ -36,6 +37,7 @@ function Inner({ branch }: { branch: Branch }) {
   const [showInactive, setShowInactive] = useState(false)
   const [selected, setSelected] = useState<Appt | null>(null)
   const [booking, setBooking] = useState<BookingInitial | null>(null)
+  const [group, setGroup] = useState(false)
 
   const range = useMemo<[string, string]>(() => {
     if (view === 'day') return dayRange(date, tz)
@@ -66,7 +68,10 @@ function Inner({ branch }: { branch: Branch }) {
   return (
     <>
       <PageHeader title="Appointments" subtitle={branch.name}
-        actions={<Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setBooking({ date: date < todayIn(tz) ? todayIn(tz) : date })}>New booking</Button>} />
+        actions={<>
+          <Button icon={<Users className="h-4 w-4" />} onClick={() => setGroup(true)}>Group booking</Button>
+          <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setBooking({ date: date < todayIn(tz) ? todayIn(tz) : date })}>New booking</Button>
+        </>} />
 
       <Card className="mb-4 p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -121,6 +126,7 @@ function Inner({ branch }: { branch: Branch }) {
         : <MonthView date={date} tz={tz} appts={list} onDay={(d) => set({ view: 'day', date: d })} />}
 
       <AppointmentModal appt={selected} onClose={() => setSelected(null)} onChanged={() => void appts.reload(true)} />
+      {group && <GroupBookingModal branch={branch} onClose={() => setGroup(false)} onBooked={() => void appts.reload(true)} />}
       <BookingModal open={!!booking} initial={booking ?? undefined} branch={branch} onClose={() => setBooking(null)} onBooked={() => void appts.reload(true)} />
     </>
   )

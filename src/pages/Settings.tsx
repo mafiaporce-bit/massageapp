@@ -6,7 +6,7 @@ import { useLoad } from '../lib/hooks'
 import { LOCAL_MODE, localFiles, supabase } from '../lib/supabase'
 import { hhmm, titleCase } from '../lib/format'
 import type { Branch } from '../lib/types'
-import { ActionButton, Badge, Button, Card, Field, Loadable, Modal, PageHeader, Tabs, useAsk } from '../components/ui'
+import { ActionButton, Badge, Button, Card, Field, Loadable, Modal, PageHeader, Tabs, useAsk, useToast } from '../components/ui'
 
 const NUMBERS: { key: string; label: string; hint: string; unit: string }[] = [
   { key: 'cancellation_hours', label: 'Customer cancellation notice', unit: 'hours', hint: 'Customers can cancel or reschedule online until this long before the start' },
@@ -18,6 +18,8 @@ const NUMBERS: { key: string; label: string; hint: string; unit: string }[] = [
 
 export default function SettingsPage() {
   const a = useAuth()
+  const toast = useToast()
+  const alertErr = (e: unknown) => toast.error(e)
   const ask = useAsk()
   const [tab, setTab] = useState<'policies' | 'billing' | 'branches' | 'audit' | 'security'>('policies')
   const [vals, setVals] = useState<Record<string, string>>({})
@@ -72,6 +74,11 @@ export default function SettingsPage() {
               </Field>
             ))}
           </div>
+          <label className="mt-4 flex items-start gap-2.5 rounded-xl border border-line p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[rgb(var(--brand))]" checked={a.settings.attendance_qr_required === true}
+              onChange={async (e) => { try { await api.setSetting('attendance_qr_required', e.target.checked); await a.refresh() } catch (err) { alertErr(err) } }} />
+            <span><b>Staff must scan the reception code to check in</b><span className="block text-xs text-muted">Stops check-ins from home. The code is under Team Schedule → Check-in code.</span></span>
+          </label>
           <div className="mt-4"><ActionButton variant="primary" onAction={savePolicies} done="Policies saved">Save policies</ActionButton></div>
           <p className="mt-3 text-xs text-muted">Leave allowances are under Leave Management → Leave types. Every change here is written to the audit log.</p>
         </Card>

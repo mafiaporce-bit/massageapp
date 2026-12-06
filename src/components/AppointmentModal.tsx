@@ -1,6 +1,6 @@
 // One appointment: details plus the actions this user is allowed to take.
 import { useEffect, useState, type ReactNode } from 'react'
-import { AlertTriangle, CalendarClock, CheckCircle2, DoorOpen, LogIn, Play, ReceiptText, UserRound, UserX, XCircle } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CheckCircle2, DoorOpen, HeartPulse, LogIn, Play, ReceiptText, UserRound, UserX, XCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -57,6 +57,8 @@ export function AppointmentModal({ appt, onClose, onChanged, startInReschedule }
   const staff = role === 'owner' || role === 'manager' || role === 'receptionist'
 
   useEffect(() => { setMoving(!!startInReschedule && !!appt); setBusy(null) }, [appt?.id, startInReschedule]) // eslint-disable-line
+  const care = useLoad(() => (appt && role !== 'customer' && ['confirmed', 'checked_in', 'in_progress'].includes(appt.status)
+    ? api.apptCareNote(appt.id).catch(() => null) : Promise.resolve(null)), [appt?.id, appt?.status])
 
   if (!appt) return null
   const tz = appt.timezone
@@ -137,6 +139,11 @@ export function AppointmentModal({ appt, onClose, onChanged, startInReschedule }
             {appt.actual_minutes != null && <Badge color="--ok">Actual: {duration(appt.actual_minutes)}</Badge>}
           </div>
           {appt.notes && <p className="mt-3 rounded-xl bg-raised px-3 py-2.5 text-sm"><span className="font-semibold">Notes: </span>{appt.notes}</p>}
+          {care.data && (
+            <div className="mt-3 rounded-xl border border-brand/40 px-3 py-2.5 text-sm" style={{ background: 'rgb(var(--brand) / 0.06)' }}>
+              <div className="mb-0.5 flex items-center gap-1.5 font-semibold text-brand"><HeartPulse className="h-4 w-4" />Care note (private)</div>{care.data.note}
+            </div>
+          )}
           {appt.cancel_reason && <p className="mt-3 rounded-xl bg-raised px-3 py-2.5 text-sm"><span className="font-semibold">Cancelled: </span>{appt.cancel_reason}</p>}
           {appt.status === 'checked_in' && role === 'therapist' && <p className="mt-3 text-sm text-muted">Your customer has arrived. Prepare the room, then press Start session.</p>}
         </>

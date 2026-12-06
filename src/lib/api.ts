@@ -8,6 +8,8 @@ import type {
   Notification, Recommendation, Room, Schedule, Service, StockRequest, StockRow, StockTx, Therapist, Profile, Attendance,
   CashSummary, CommissionTier, Earnings, InvoiceDetail, InvoiceRow, LineKind, MembershipPlan, PackageDef, PayMethod, PromoCode,
   Report, RevenueOverview, Statement, TherapistPay, Unbilled, Voucher, Wallet,
+  AssistantReply, AttendanceRow, CareNote, Clash, DuplicatePair, FeedbackRow, ForecastRow, Holiday, LaundryBatch, LaundryRow,
+  NotificationPrefs, PoSuggestion, PurchaseOrder, RatingRow, ShiftRequest, TeamDay, WaitRow,
 } from './types'
 
 function friendly(e: { message?: string; code?: string } | null): string {
@@ -151,7 +153,7 @@ export const api = {
   myStats: () => rpc<{ today: number; week: number; month: number; year: number; minutes_today: number; minutes_month: number; minutes_year: number }>('my_therapist_stats'),
   myAttendance: (profileId: string, date: string) =>
     q<Attendance | null>(supabase.from('attendance').select('*').eq('profile_id', profileId).eq('work_date', date).maybeSingle()),
-  attendanceIn: () => rpc<{ late_minutes: number }>('attendance_check_in'),
+  attendanceIn: (code?: string | null) => rpc<{ late_minutes: number; qr: boolean }>('attendance_check_in', { p_code: code ?? null }),
   attendanceOut: () => rpc<void>('attendance_check_out'),
   toggleBreak: () => rpc<boolean>('attendance_toggle_break'),
 
@@ -325,4 +327,83 @@ export const api = {
     rpc<RevenueOverview>('revenue_overview', { p_from: from, p_to: to, p_branch_id: branchId }),
   report: (key: string, from: string, to: string, branchId: string | null) =>
     rpc<Report>('run_report', { p_report: key, p_from: from, p_to: to, p_branch_id: branchId }),
+
+  // ---------- team: shifts, holidays, requests, attendance ----------
+  teamSchedule: (branchId: string, from: string, to: string) =>
+    rpc<TeamDay[]>('team_schedule', { p_branch_id: branchId, p_from: from, p_to: to }),
+  setShift: (o: { therapistId: string; date: string; off?: boolean; start?: string | null; end?: string | null; breakStart?: string | null; breakEnd?: string | null; note?: string | null; clear?: boolean }) =>
+    rpc<{ outside: Clash[] }>('set_shift_override', {
+      p_therapist_id: o.therapistId, p_date: o.date, p_off: o.off ?? false, p_start: o.start ?? null, p_end: o.end ?? null,
+      p_break_start: o.breakStart ?? null, p_break_end: o.breakEnd ?? null, p_note: o.note ?? null, p_clear: o.clear ?? false,
+    }),
+  holidays: () => q<Holiday[]>(supabase.from('holidays').select('*').order('holiday_date')),
+  saveHoliday: (row: Partial<Holiday>) => q(supabase.from('holidays').insert(row)),
+  deleteHoliday: (id: string) => q(supabase.from('holidays').delete().eq('id', id)),
+  requestShift: (kind: string, date: string, o: { start?: string | null; end?: string | null; swapWith?: string | null; reason: string }) =>
+    rpc<string>('request_shift_change', { p_kind: kind, p_date: date, p_start: o.start ?? null, p_end: o.end ?? null, p_swap_with: o.swapWith ?? null, p_reason: o.reason }),
+  cancelShiftRequest: (id: string) => rpc<void>('cancel_shift_request', { p_id: id }),
+  shiftRequests: (branchId?: string | null) => rpc<ShiftRequest[]>('list_shift_requests', { p_branch_id: branchId ?? null }),
+  decideShift: (id: string, approve: boolean, note: string | null) =>
+    rpc<{ status: string; outside: Clash[] }>('decide_shift_request', { p_id: id, p_approve: approve, p_note: note }),
+  attendanceQr: (branchId: string) => rpc<{ code: string; seconds_left: number }>('attendance_qr', { p_branch_id: branchId }),
+  attendanceHistory: (f: { branchId?: string | null; from?: string | null; to?: string | null; profileId?: string | null }) =>
+    rpc<AttendanceRow[]>('attendance_history', { p_branch_id: f.branchId ?? null, p_from: f.from ?? null, p_to: f.to ?? null, p_profile_id: f.profileId ?? null }),
+
+  // ---------- customer care ----------
+  careNote: async (customerId: string) => (await q<CareNote[]>(supabase.from('customer_care_notes').select('*').eq('customer_id', customerId)))[0] ?? null,
+  saveCareNote: (customerId: string | null, note: string, consent: boolean, share: boolean) =>
+    rpc<void>('save_care_note', { p_customer_id: customerId, p_note: note, p_consent: consent, p_share: share }),
+  apptCareNote: (apptId: string) => rpc<{ note: string; updated_at: string } | null>('appointment_care_note', { p_appointment_id: apptId }),
+  duplicates: () => rpc<DuplicatePair[]>('customer_duplicates'),
+  mergeCustomers: (keep: string, remove: string) => rpc<{ appointments_moved: number }>('merge_customers', { p_keep: keep, p_remove: remove }),
+  leaveFeedback: (apptId: string, rating: number, comment: string | null) =>
+    rpc<void>('leave_feedback', { p_appointment_id: apptId, p_rating: rating, p_comment: comment }),
+  myFeedback: () => q<{ appointment_id: string; rating: number; comment: string | null; reply: string | null }[]>(supabase.from('feedback').select('appointment_id,rating,comment,reply')),
+  replyFeedback: (id: string, reply: string) => rpc<void>('reply_feedback', { p_id: id, p_reply: reply }),
+  feedback: (branchId?: string | null) => rpc<FeedbackRow[]>('list_feedback', { p_branch_id: branchId ?? null, p_limit: 200 }),
+  ratings: (branchId?: string | null) =>
+    (async () => (await rpc<RatingRow[]>('rating_summary', { p_branch_id: branchId ?? null })).map((r) => num(r, ['average', 'last_30_average'])))(),
+  joinWaitlist: (o: { branchId: string; serviceId: string; date: string; from?: string | null; to?: string | null; therapistId?: string | null; note?: string | null; customerId?: string | null }) =>
+    rpc<string>('join_waitlist', {
+      p_branch_id: o.branchId, p_service_id: o.serviceId, p_date: o.date, p_from: o.from ?? null, p_to: o.to ?? null,
+      p_therapist_id: o.therapistId ?? null, p_note: o.note ?? null, p_customer_id: o.customerId ?? null,
+    }),
+  waitlist: (branchId?: string | null) => rpc<WaitRow[]>('list_waitlist', { p_branch_id: branchId ?? null }),
+  setWaitStatus: (id: string, status: string) => rpc<void>('set_waitlist_status', { p_id: id, p_status: status }),
+  bookGroup: (branchId: string, serviceId: string, startsAt: string, customerIds: string[], notes: string | null) =>
+    rpc<{ group_id: string; bookings: { id: string; therapist_name: string }[] }>('book_group', {
+      p_branch_id: branchId, p_service_id: serviceId, p_starts_at: startsAt, p_customer_ids: customerIds, p_source: 'reception', p_notes: notes,
+    }),
+
+  // ---------- stock extras ----------
+  laundry: async (branchId: string) =>
+    (await rpc<LaundryRow[]>('laundry_summary', { p_branch_id: branchId })).map((r) => num(r, ['on_shelf', 'at_laundry', 'used_since_last', 'min_level'])),
+  laundryBatches: async (branchId: string) =>
+    (await q<LaundryBatch[]>(supabase.from('laundry_batches').select('*').eq('branch_id', branchId).order('sent_at', { ascending: false }).limit(40)))
+      .map((r) => num(r, ['sent_qty', 'returned_qty', 'damaged_qty'])),
+  sendLaundry: (branchId: string, itemId: string, qty: number, note: string | null) =>
+    rpc<string>('send_to_laundry', { p_branch_id: branchId, p_item_id: itemId, p_qty: qty, p_note: note }),
+  receiveLaundry: (batchId: string, returned: number, damaged: number, note: string | null) =>
+    rpc<{ missing: number; damaged: number }>('receive_laundry', { p_batch_id: batchId, p_returned: returned, p_damaged: damaged, p_note: note }),
+  poSuggestions: async (branchId: string) =>
+    (await rpc<PoSuggestion[]>('po_suggestions', { p_branch_id: branchId })).map((r) => num(r, ['quantity', 'min_level', 'max_level', 'suggested', 'unit_cost', 'on_order'])),
+  purchaseOrders: async (branchId: string) =>
+    (await rpc<PurchaseOrder[]>('list_purchase_orders', { p_branch_id: branchId })).map((r) => num(r, ['total'])),
+  savePo: (id: string | null, branchId: string, supplierId: string | null, expectedOn: string | null, note: string | null, lines: { item_id: string; qty: number; unit_cost: number }[]) =>
+    rpc<string>('save_purchase_order', { p_id: id, p_branch_id: branchId, p_supplier_id: supplierId, p_expected_on: expectedOn, p_note: note, p_lines: lines }),
+  setPoStatus: (id: string, status: 'sent' | 'cancelled') => rpc<void>('set_purchase_order_status', { p_id: id, p_status: status }),
+  receivePo: (id: string, lines: { line_id: string; qty: number; batch_no?: string | null; expiry_date?: string | null }[]) =>
+    rpc<{ status: string }>('receive_purchase_order', { p_id: id, p_lines: lines }),
+  suppliers: () => q<{ id: string; name: string; email: string | null; phone: string | null }[]>(supabase.from('suppliers').select('id,name,email,phone').order('name')),
+  forecast: async (branchId: string) =>
+    (await rpc<ForecastRow[]>('stock_forecast', { p_branch_id: branchId })).map((r) => num(r, ['quantity', 'min_level', 'per_day', 'days_left'])),
+  stockCount: (branchId: string, counts: { item_id: string; counted: number }[], note: string | null) =>
+    rpc<{ changed: number; value_change: number }>('stock_count', { p_branch_id: branchId, p_counts: counts, p_note: note }),
+
+  // ---------- assistant & notification settings ----------
+  ask: (question: string) => rpc<AssistantReply>('assistant_answer', { p_question: question }),
+  notificationPrefs: async () => (await q<NotificationPrefs[]>(supabase.from('notification_prefs').select('muted,email,sms,whatsapp')))[0]
+    ?? { muted: [], email: false, sms: false, whatsapp: false },
+  saveNotificationPrefs: (p: NotificationPrefs) =>
+    rpc<void>('save_notification_prefs', { p_muted: p.muted, p_email: p.email, p_sms: p.sms, p_whatsapp: p.whatsapp }),
 }

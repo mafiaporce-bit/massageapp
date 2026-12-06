@@ -432,6 +432,77 @@ begin
   end loop;
 
   -- ------------------------------------------------------------------
+  -- Part 2B: day changes, holidays, shift requests, ratings, waiting list,
+  -- care notes, laundry and purchase orders
+  -- ------------------------------------------------------------------
+  insert into public.holidays(branch_id, holiday_date, name, closed) values
+    (null, make_date(extract(year from v_today)::int + 1, 1, 1), 'New Year''s Day (open, extra staff)', false),
+    (v_branch[3], v_today + 18, 'Staff training day (Demo)', true);
+
+  insert into public.shift_overrides(therapist_id, work_date, is_off, start_time, end_time, break_start, break_end, note, created_by) values
+    (v_ther[1], v_today + 9, false, '08:00', '16:00', '12:00', '12:30', 'Early shift for a spa party', v_mgr[1]),
+    (v_ther[6], v_today + 10, true, null, null, null, null, 'Day off in exchange for last Friday', v_mgr[2]),
+    (v_ther[11], v_today + 9, false, '10:00', '21:00', '13:00', '14:30', 'Split shift', v_mgr[3]);
+
+  insert into public.shift_requests(branch_id, therapist_id, kind, work_date, start_time, end_time, swap_with, reason, is_demo, created_at) values
+    (v_branch[1], v_ther[4], 'change', v_today + 11, '12:00', '21:00', null, 'Doctor appointment in the morning', true, now() - interval '5 hours'),
+    (v_branch[2], v_ther[8], 'swap', v_today + 12, null, null, v_ther[9], 'Family dinner that evening', true, now() - interval '1 day'),
+    (v_branch[3], v_ther[13], 'off', v_today + 12, null, null, null, 'Moving house', true, now() - interval '2 days');
+
+  insert into public.feedback(appointment_id, customer_id, therapist_id, branch_id, rating, comment, is_demo, created_at)
+  select a.id, a.customer_id, a.therapist_id, a.branch_id,
+         case when x.h % 23 = 0 then 2 when x.h % 7 = 0 then 3 when x.h % 3 = 0 then 4 else 5 end,
+         case when x.h % 23 = 0 then 'Room was a bit cold and the session started late.'
+              when x.h % 7 = 0 then 'Good, but the pressure was a little too light.'
+              when x.h % 5 = 0 then 'Wonderful, so relaxing. Will come back!'
+              when x.h % 4 = 0 then 'Great technique, very professional.' end,
+         true, a.completed_at + interval '3 hours'
+  from public.appointments a cross join lateral (select abs(hashtext(a.id::text)) as h) x
+  where a.is_demo and a.status = 'completed' and a.completed_at > now() - interval '30 days' and a.completed_at < now() - interval '3 hours'
+    and x.h % 5 in (0, 1);
+  update public.feedback set reply = 'Thank you for telling us. I have asked the team to check the room temperature before every session.',
+         replied_by = v_mgr[1], replied_at = created_at + interval '1 day'
+  where id = (select id from public.feedback where rating = 2 and branch_id = v_branch[1] order by created_at limit 1);
+
+  insert into public.waitlist(branch_id, customer_id, service_id, wanted_date, time_from, time_to, note, is_demo, created_at)
+  select v_branch[(g - 1) % 3 + 1], (select id from public.customers where is_demo order by full_name offset g * 11 limit 1),
+         (select id from public.services where name = (array['Hot Stone Massage · 75 min','Swedish Massage · 60 min','Deep Tissue Massage · 60 min'])[g]),
+         v_today + 1, '17:00', '21:00', 'Any therapist is fine', true, now() - interval '2 hours' * g
+  from generate_series(1, 3) g;
+
+  insert into public.customer_care_notes(customer_id, note, share_with_therapist, consent_at)
+  select c.id, n.note, true, now() - interval '20 days'
+  from (select id, row_number() over (order by (profile_id is null), full_name) rn from public.customers where is_demo) c
+  join (values (1, 'Prefers medium pressure. Sensitive to lavender oil: use the unscented oil.'),
+               (2, 'Old shoulder injury (left). Avoid deep pressure on the left shoulder.'),
+               (3, 'Pregnant (second trimester). Side-lying position only.'),
+               (4, 'Likes the room warm and quiet, no music.')) n(rn, note) on n.rn = c.rn;
+
+  insert into public.laundry_batches(branch_id, item_id, sent_qty, returned_qty, damaged_qty, status, note, sent_at, returned_at, is_demo)
+  select br, i.id, q.sent, q.ret, q.dam, q.st, q.note, now() - q.ago, case when q.st = 'returned' then now() - q.ago + interval '1 day' end, true
+  from unnest(v_branch) br
+  cross join public.inventory_items i
+  cross join (values (40, 40, 0, 'returned', null, interval '3 days'), (36, 34, 1, 'returned', 'One torn, one missing', interval '2 days'),
+                     (30, null, null, 'at_laundry', null, interval '6 hours')) q(sent, ret, dam, st, note, ago)
+  where i.sku = 'LIN-BATH';
+  update public.inventory_stock st set quantity = greatest(0, st.quantity - 30)
+  from public.inventory_items i where i.id = st.item_id and i.sku = 'LIN-BATH' and st.branch_id = any(v_branch);
+
+  insert into public.purchase_orders(branch_id, po_no, supplier_id, status, expected_on, note, total, created_by, created_at, sent_at, received_at, is_demo)
+  values (v_branch[1], 'MAR-PO-' || nextval('public.purchase_order_seq'), (select id from public.suppliers where name like 'Gulf Spa%'), 'sent',
+          v_today + 2, 'Monthly oils order', 0, v_mgr[1], now() - interval '1 day', now() - interval '1 day', null, true),
+         (v_branch[1], 'MAR-PO-' || nextval('public.purchase_order_seq'), (select id from public.suppliers where name like 'CleanPro%'), 'received',
+          v_today - 8, null, 0, v_mgr[1], now() - interval '12 days', now() - interval '12 days', now() - interval '8 days', true);
+  insert into public.purchase_order_lines(po_id, item_id, qty, unit_cost, received_qty)
+  select p.id, i.id, v.qty, i.cost_per_unit, case when p.status = 'received' then v.qty else 0 end
+  from public.purchase_orders p
+  join (values ('Monthly oils order', 'OIL-ALM', 5000), ('Monthly oils order', 'OIL-COC', 3000), ('Monthly oils order', 'OIL-JOJ', 2000),
+               (null, 'SAN-HND', 6000), (null, 'CLN-FLR', 20), (null, 'GLV-M', 15)) v(note, sku, qty) on v.note is not distinct from p.note
+  join public.inventory_items i on i.sku = v.sku
+  where p.is_demo;
+  update public.purchase_orders p set total = (select round(sum(qty * unit_cost), 2) from public.purchase_order_lines where po_id = p.id) where p.is_demo;
+
+  -- ------------------------------------------------------------------
   -- Stock requests and a few notifications to start with
   -- ------------------------------------------------------------------
   insert into public.stock_requests(branch_id, requested_by, kind, item_id, quantity, note, status, decided_by, decided_at, is_demo, created_at) values

@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell, Boxes, CalendarDays, CalendarOff, ClipboardList, DoorOpen, Flower2, History, Home, LayoutDashboard, LogOut,
   Menu, Moon, Radio, Settings, Sparkles, Sun, User, Users, UserCog, CalendarCheck,
-  ReceiptText, Gift, Percent, TrendingUp, FileChartColumn, Coins, Wallet,
+  ReceiptText, Gift, Percent, TrendingUp, FileChartColumn, Coins, Wallet, CalendarClock, Bot,
 } from 'lucide-react'
 import { BrandLockup, Lotus, Wordmark } from './brand'
 import { useAuth } from '../lib/auth'
@@ -24,6 +24,7 @@ export const NAV: NavItem[] = [
   { to: '/live', label: 'Live Therapist Status', icon: <Radio className={I} />, roles: ALL_STAFF },
   { to: '/billing', label: 'Billing', icon: <ReceiptText className={I} />, roles: ALL_STAFF },
   { to: '/employees', label: 'Employees', icon: <UserCog className={I} />, roles: ['owner', 'manager'] },
+  { to: '/team', label: 'Team Schedule', icon: <CalendarClock className={I} />, roles: ALL_STAFF },
   { to: '/leave', label: 'Leave Management', icon: <CalendarOff className={I} />, roles: ['owner', 'manager'] },
   { to: '/my-leave', label: 'My Leave', icon: <CalendarOff className={I} />, roles: ['manager', 'receptionist'] },
   { to: '/rooms', label: 'Rooms', icon: <DoorOpen className={I} />, roles: ALL_STAFF },
@@ -34,6 +35,7 @@ export const NAV: NavItem[] = [
   { to: '/commission', label: 'Commission', icon: <Percent className={I} />, roles: ['owner', 'manager'] },
   { to: '/revenue', label: 'Revenue', icon: <TrendingUp className={I} />, roles: ['owner', 'manager'] },
   { to: '/reports', label: 'Reports', icon: <FileChartColumn className={I} />, roles: ['owner', 'manager'] },
+  { to: '/assistant', label: 'Assistant', icon: <Bot className={I} />, roles: ALL_STAFF },
   { to: '/notifications', label: 'Notifications', icon: <Bell className={I} />, roles: ALL_STAFF },
   { to: '/settings', label: 'Settings', icon: <Settings className={I} />, roles: ['owner'] },
   // therapist (phone-first)
@@ -134,6 +136,7 @@ export function Layout({ children }: { children: ReactNode }) {
             <button className="btn btn-ghost btn-sm !px-2" onClick={toggle} aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
               {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
+            {!staff && <button className="btn btn-ghost btn-sm !px-2" onClick={() => nav('/assistant')} aria-label="Ask the Spa Assistant" title="Spa Assistant"><Bot className="h-[18px] w-[18px]" /></button>}
             <button className="btn btn-ghost btn-sm relative !px-2" onClick={() => nav('/notifications')} aria-label={`Notifications, ${unread.data ?? 0} unread`}>
               <Bell className="h-[18px] w-[18px]" />
               {(unread.data ?? 0) > 0 && <span className="absolute right-0.5 top-0.5 min-w-[16px] rounded-full bg-brand px-1 text-[10px] font-bold leading-4 text-brand-ink">{unread.data! > 99 ? '99+' : unread.data}</span>}

@@ -209,3 +209,60 @@ export interface Report {
   title: string; columns: { key: string; label: string; type: ColType }[]; rows: Record<string, any>[]
   from: string; to: string; branch: string | null
 }
+
+// ---------- Part 2B: team, customer care, stock extras, assistant ----------
+export interface TeamDay {
+  therapist_id: string; display_name: string; work_date: string; start_time: string | null; end_time: string | null
+  break_start: string | null; break_end: string | null; source: 'weekly' | 'changed' | 'off' | 'leave' | 'holiday'
+  note: string | null; holiday: string | null; booked_minutes: number; bookings: number
+}
+export interface Clash { id: string; starts_at: string; customer_name: string; service_name: string }
+export interface ShiftRequest {
+  id: string; therapist_id: string; therapist_name: string; kind: 'change' | 'off' | 'swap'; work_date: string
+  start_time: string | null; end_time: string | null; swap_with: string | null; swap_name: string | null; reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'; decided_at: string | null; decision_note: string | null
+  created_at: string; current_shift: string; outside: Clash[]
+}
+export interface Holiday { id: string; branch_id: string | null; holiday_date: string; name: string; closed: boolean }
+export interface AttendanceRow {
+  profile_id: string; full_name: string; role: string; branch_name: string; work_date: string
+  check_in_at: string | null; check_out_at: string | null; late_minutes: number; break_minutes: number
+  worked_minutes: number | null; scheduled_minutes: number; overtime_minutes: number; timezone: string
+}
+export interface FeedbackRow {
+  id: string; created_at: string; rating: number; comment: string | null; reply: string | null; replied_at: string | null
+  customer_name: string; therapist_id: string; therapist_name: string; service_name: string; branch_name: string; appointment_at: string
+}
+export interface RatingRow { therapist_id: string; therapist_name: string; ratings: number; average: number | null; last_30_average: number | null }
+export interface WaitRow {
+  id: string; branch_id: string; customer_id: string; customer_name: string; customer_phone: string | null; service_id: string
+  service_name: string; therapist_id: string | null; therapist_name: string | null; wanted_date: string; time_from: string | null
+  time_to: string | null; note: string | null; status: 'waiting' | 'offered' | 'booked' | 'cancelled'; notified_at: string | null; created_at: string
+}
+export interface DuplicatePair {
+  a_id: string; a_name: string; a_phone: string | null; a_email: string | null; a_visits: number; a_online: boolean
+  b_id: string; b_name: string; b_phone: string | null; b_email: string | null; b_visits: number; b_online: boolean; reason: string
+}
+export interface CareNote { customer_id: string; note: string; share_with_therapist: boolean; consent_at: string; updated_at: string }
+export interface LaundryRow { item_id: string; name: string; unit: string; on_shelf: number; at_laundry: number; used_since_last: number; last_sent_at: string | null; min_level: number }
+export interface LaundryBatch {
+  id: string; item_id: string; sent_qty: number; returned_qty: number | null; damaged_qty: number | null
+  status: 'at_laundry' | 'returned'; note: string | null; sent_at: string; returned_at: string | null
+}
+export interface PoLine { id: string; item_id: string; name: string; sku: string; unit: string; qty: number; unit_cost: number; received_qty: number }
+export interface PurchaseOrder {
+  id: string; po_no: string; status: 'draft' | 'sent' | 'partial' | 'received' | 'cancelled'; supplier_id: string | null
+  supplier_name: string | null; supplier_email: string | null; supplier_phone: string | null; expected_on: string | null
+  note: string | null; total: number; created_at: string; sent_at: string | null; received_at: string | null
+  created_by_name: string | null; lines: PoLine[]
+}
+export interface PoSuggestion {
+  item_id: string; name: string; unit: string; supplier_id: string | null; supplier_name: string | null; quantity: number
+  min_level: number; max_level: number | null; suggested: number; unit_cost: number; on_order: number
+}
+export interface ForecastRow {
+  item_id: string; name: string; category: string; unit: string; quantity: number; min_level: number; per_day: number
+  days_left: number | null; runs_out_on: string | null; reorder_by: string | null
+}
+export interface AssistantReply { answer: string; items?: { label: string; value: string }[]; link?: string | null; suggestions?: string[] }
+export interface NotificationPrefs { muted: string[]; email: boolean; sms: boolean; whatsapp: boolean }

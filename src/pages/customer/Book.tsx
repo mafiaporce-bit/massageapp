@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/auth'
 import { useLoad } from '../../lib/hooks'
 import { addDays, dayName, duration, money, prettyDate, prettyDateTime, timeInTz, todayIn, weekdayOf } from '../../lib/format'
 import { specLabel } from '../../lib/constants'
-import { Avatar, Badge, Button, Card, Empty, ErrorNote, Field, Loadable, PageHeader, Spinner, cx, useToast } from '../../components/ui'
+import { Avatar, Badge, Button, Card, Empty, ErrorNote, Field, Loadable, PageHeader, Spinner, cx, useToast, ActionButton } from '../../components/ui'
 import { SpaArt, artFor } from '../../components/brand'
 
 export default function CustomerBook() {
@@ -154,7 +154,12 @@ export default function CustomerBook() {
             <span className="label">Time · {prettyDate(date, { long: true })}</span>
             {slots.error ? <ErrorNote error={slots.error} onRetry={() => void slots.reload()} />
               : slots.loading ? <Spinner label="Finding free times…" />
-              : (slots.data ?? []).length === 0 ? <p className="rounded-xl border border-line px-3 py-3 text-sm text-muted">No free times that day{therapistId ? ' with this therapist' : ''}. Please try another date{therapistId ? ' or choose “No preference”' : ''}.</p>
+              : (slots.data ?? []).length === 0 ? (
+                <div className="rounded-xl border border-line px-3 py-3 text-sm text-muted">
+                  No free times that day{therapistId ? ' with this therapist' : ''}. Please try another date{therapistId ? ' or choose “No preference”' : ''}.
+                  <div className="mt-2"><ActionButton size="sm" done="You are on the waiting list. I will tell you if a time opens up." onAction={() => api.joinWaitlist({ branchId: branch!.id, serviceId, date, therapistId: therapistId || null })}>Join the waiting list for this day</ActionButton></div>
+                </div>
+              )
               : (
                 <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-8">
                   {slots.data!.map((s) => (

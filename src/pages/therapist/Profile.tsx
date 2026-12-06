@@ -6,6 +6,8 @@ import { useAuth } from '../../lib/auth'
 import { ROLE_LABEL, specLabel } from '../../lib/constants'
 import { prettyDate } from '../../lib/format'
 import { ActionButton, Avatar, Badge, Button, Card, Field, PageHeader } from '../../components/ui'
+import { CareNoteEditor, Stars } from '../../components/CustomerCare'
+import { useLoad } from '../../lib/hooks'
 import { useTheme } from '../../components/Layout'
 
 export default function MyProfile() {
@@ -16,6 +18,8 @@ export default function MyProfile() {
   const [phone, setPhone] = useState(p.phone ?? '')
   const [bio, setBio] = useState(a.therapist?.bio ?? '')
   useEffect(() => { setName(p.full_name); setPhone(p.phone ?? ''); setBio(a.therapist?.bio ?? '') }, [p.full_name, p.phone, a.therapist?.bio])
+  const rating = useLoad(async () => (a.therapist ? (await api.ratings())[0] ?? null : null), [a.therapist?.id])
+  const feedback = useLoad(async () => (a.therapist ? (await api.feedback()).slice(0, 6) : []), [a.therapist?.id])
 
   return (
     <>
@@ -30,6 +34,13 @@ export default function MyProfile() {
               <div className="mt-1 text-xs text-muted">Employee ID {a.therapist.employee_code}{a.therapist.hire_date ? ` · joined ${prettyDate(a.therapist.hire_date, { year: true })}` : ''}</div>
               <div className="mt-3 flex flex-wrap justify-center gap-1.5">{a.therapist.specializations.map((s) => <Badge key={s} color="--brand">{specLabel(s)}</Badge>)}</div>
               <p className="mt-2 text-xs text-muted">Specializations are set by your manager.</p>
+              {rating.data && rating.data.ratings > 0 && (
+                <div className="mt-4 rounded-xl border border-accent/50 p-3">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted">Guest rating</div>
+                  <div className="mt-1 flex items-center justify-center gap-2"><Stars value={Math.round(rating.data.average ?? 0)} size={18} /><span className="tabular font-display text-2xl font-semibold">{rating.data.average?.toFixed(1)}</span></div>
+                  <div className="text-xs text-muted">{rating.data.ratings} ratings</div>
+                </div>
+              )}
             </>
           )}
           {a.customer && (
@@ -53,6 +64,20 @@ export default function MyProfile() {
             {a.therapist && <Field label="About me (shown to customers)"><textarea className="input" value={bio} maxLength={400} onChange={(e) => setBio(e.target.value)} /></Field>}
             <ActionButton variant="primary" done="Profile saved" onAction={async () => { await api.updateMyProfile(name, phone || null, bio || null); await a.refresh() }}>Save changes</ActionButton>
           </div>
+          {a.customer && <div className="mt-5"><CareNoteEditor customerId={a.customer.id} self /></div>}
+          {a.therapist && (feedback.data ?? []).length > 0 && (
+            <div className="mt-5">
+              <h3 className="mb-2 text-lg font-semibold">Recent guest feedback</h3>
+              <ul className="space-y-2">
+                {feedback.data!.map((f) => (
+                  <li key={f.id} className="rounded-xl border border-line p-2.5 text-sm">
+                    <div className="flex items-center justify-between gap-2"><Stars value={f.rating} size={13} /><span className="text-xs text-muted">{f.customer_name} · {f.service_name}</span></div>
+                    {f.comment && <p className="mt-1">“{f.comment}”</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </Card>
       </div>
     </>

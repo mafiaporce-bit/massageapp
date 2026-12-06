@@ -10,7 +10,8 @@ Massage spa management system: bookings, live therapist/room status, leave, inve
 - **Hosting:** Netlify (`netlify.toml`). **Database:** none connected yet → the app runs in **on-device mode** (below).
   Supabase project `spa-manager` comes later (README "Install").
 - **GitHub repo:** `mafiaporce-bit/massageapp` (keep it private).
-- **Status:** Part 1 and Part 2A (billing, commission, offers, revenue, reports) done. Part 2B is listed in `FEATURES.md`.
+- **Status:** Part 1, Part 2A (billing, commission, offers, reports) and Part 2B (team schedule, customer care,
+  laundry/orders, assistant) done. What is left is in `FEATURES.md`.
 
 ## The one big rule
 **All business rules live in the database, not in the screens.** The browser only has the public key.
@@ -31,6 +32,10 @@ protected by Row Level Security. Never "fix" a rule only in React.
 | `migrations/0008_billing.sql` | Invoices, lines, payments, offers tables, `_invoices_recalc` (discounts, VAT, commission; set-based), `_invoice_finalize`, `create_invoice`, `invoice_add_line`, discounts/promo/package use, `add_payment` (split, deposits, change, voucher, points), `refund_invoice`, `void_invoice`, `invoice_detail`, `list_invoices`, `unbilled_appointments`, cash count, `_num()`, billing settings. |
 | `migrations/0009_offers_commission_reports.sql` | Voucher/membership/package admin, `adjust_loyalty`, `customer_wallet`, therapist pay, `_therapist_month`, statements (build, adjust, lock, unlock), `my_earnings`, `revenue_overview`, `run_report` (all reports in one function). |
 | `migrations/0010_demo_billing.sql` | `_demo_bill` (bills finished demo bookings, no temp tables), `demo_touch` now also bills. |
+| `migrations/0011_team_schedule.sql` | `shift_overrides`, `holidays`, `shift_requests`, `_shift()` (one day's hours: override > holiday > weekly), QR `attendance_qr` / `attendance_check_in(code)`, `team_schedule`, `decide_shift_request`, `attendance_history`. |
+| `migrations/0012_customer_care.sql` | Care notes (consent), `feedback`, `waitlist` (+ trigger on cancel), `customer_duplicates`, `merge_customers`, `book_group`. |
+| `migrations/0013_stock_extras.sql` | Laundry batches, purchase orders (`po_suggestions`, `receive_purchase_order`), `stock_forecast`, `stock_count`. |
+| `migrations/0014_assistant_prefs.sql` | `notification_prefs` (muted kinds skipped by `_notify*`), `assistant_answer` (rule-based, per role). |
 | `migrations/9999_function_grants.sql` | Function permissions. Always the **last** file; re-run after adding any function. |
 | `seed.sql` | Fictional demo data (rows have `is_demo = true`). |
 
@@ -59,6 +64,7 @@ notifications, audit_logs, settings`.
 | `components/BookingModal.tsx` | Front-desk booking form (customer → service → date → therapist → time). |
 | `components/AppointmentModal.tsx` | One appointment + actions (check in, start, complete, move, cancel) and `ApptRow`. |
 | `components/StockRequestModal.tsx` | Request supplies / report damaged or missing. |
+| `components/CustomerCare.tsx`, `StockExtras.tsx`, `ScanButton.tsx` | Care note, feedback, waitlist, duplicates, group booking · laundry, orders, forecast, count · camera barcode scan. |
 | `components/InvoiceModal.tsx` | The till: items, customer, package use, discount/promo, payments, refund, cancel, printable receipt. |
 | `components/WalletView.tsx` | Customer points, membership, packages, vouchers, invoices (staff + customer). |
 | `components/charts.tsx` | `BarChart` (hover/tap tooltip, drill-down), `HBars`, `Delta`. One measure per chart. |
@@ -70,6 +76,7 @@ notifications, audit_logs, settings`.
 | `pages/Employees.tsx` | Staff list, skills + weekly hours editor, owner adds staff / changes role. |
 | `pages/Leave.tsx` | Requests + review (impact), needs reassignment, team calendar, balances, leave types. |
 | `pages/Rooms.tsx`, `Inventory.tsx`, `Customers.tsx`, `Services.tsx`, `Notifications.tsx`, `Settings.tsx` | As named. Settings = policies, billing & tax, branches, audit log, demo. |
+| `pages/Team.tsx`, `Assistant.tsx` | Team Schedule (week grid, requests, attendance, holidays, QR code) · chat assistant. |
 | `pages/Billing.tsx` | Till (ready to bill, open invoices), invoice history, cash count. `?invoice=<id>` opens one. |
 | `pages/Offers.tsx`, `Commission.tsx`, `Revenue.tsx`, `Reports.tsx` | Memberships/packages/vouchers/promos/loyalty; statements + pay + tiers; owner dashboard; reports + export. |
 | `pages/therapist/*` | `Home`, `Schedule`, `Sessions`, `Earnings` (My Earnings), `Leaves` (also "My Leave" for staff), `Profile`. |
@@ -114,7 +121,7 @@ notifications, audit_logs, settings`.
 - Leave documents: private bucket `leave-docs`, path `<user id>/<file>`.
 
 ## Tests and checks
-- `npm test` — 66 tests (`workflows`, `billing`) on the real migrations + seed in an in-memory Postgres (PGlite).
+- `npm test` — 85 tests (`workflows`, `billing`, `team`) on the real migrations + seed in an in-memory Postgres (PGlite).
 - `TEST_DATABASE_URL=… npm test` — also runs the simultaneous-booking race test on a real Postgres.
 - `scripts/smoke.sh` — builds in on-device mode and runs `tests/e2e/smoke.mjs` in Chrome: every role and screen
   (PC + phone), booking → check-in → session → billing (tip, promo, card) → cash count, leave, stock, revenue,

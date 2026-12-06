@@ -10,8 +10,10 @@ import { INVENTORY_CATEGORIES, UNITS } from '../lib/constants'
 import type { Branch, InventoryItem, StockRequest, StockRow } from '../lib/types'
 import { ActionButton, Badge, Button, Card, Empty, Field, Loadable, Modal, PageHeader, Spinner, Tabs, cx, useAsk, useToast } from '../components/ui'
 import { StockRequestModal } from '../components/StockRequestModal'
+import { CountTab, ForecastTab, LaundryTab, OrdersTab } from '../components/StockExtras'
+import { ScanButton } from '../components/ScanButton'
 
-type Tab = 'stock' | 'requests' | 'activity'
+type Tab = 'stock' | 'requests' | 'activity' | 'laundry' | 'orders' | 'forecast' | 'count'
 const MOVES = [
   { key: 'receive', label: 'Receive stock', hint: 'New delivery arrived' },
   { key: 'issue', label: 'Issue stock', hint: 'Hand out to a room or therapist' },
@@ -22,7 +24,7 @@ const MOVES = [
 ]
 const TX_COLOR: Record<string, string> = {
   receive: '--ok', transfer_in: '--ok', issue: '--info', consumption: '--info', transfer_out: '--info',
-  adjust: '--brand', damaged: '--danger', expired: '--danger',
+  adjust: '--brand', damaged: '--danger', expired: '--danger', laundry_out: '--muted', laundry_in: '--ok',
 }
 
 export default function Inventory() {
@@ -91,7 +93,12 @@ function Inner({ branch }: { branch: Branch }) {
         </>} />
 
       <Tabs value={tab} onChange={(k) => setParams(k === 'stock' ? {} : { tab: k }, { replace: true })}
-        tabs={[{ key: 'stock', label: 'Stock' }, { key: 'requests', label: 'Requests', count: pending.length }, { key: 'activity', label: 'Activity' }]} />
+        tabs={[{ key: 'stock', label: 'Stock' }, { key: 'requests', label: 'Requests', count: pending.length }, { key: 'laundry', label: 'Laundry' },
+          { key: 'orders', label: 'Orders' }, { key: 'forecast', label: 'Forecast' }, ...(canMove ? [{ key: 'count' as Tab, label: 'Count' }] : []), { key: 'activity', label: 'Activity' }]} />
+      {tab === 'laundry' && <LaundryTab branch={branch} />}
+      {tab === 'orders' && <OrdersTab branch={branch} stock={stock.data ?? []} />}
+      {tab === 'forecast' && <ForecastTab branch={branch} />}
+      {tab === 'count' && canMove && <CountTab branch={branch} stock={stock.data ?? []} onDone={() => void stock.reload(true)} />}
 
       {tab === 'stock' && (
         <>
@@ -100,6 +107,7 @@ function Inner({ branch }: { branch: Branch }) {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
               <input className="input !pl-9" placeholder="Search name, SKU or scan a barcode…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
+            <ScanButton onCode={(c) => { setSearch(c); if (!(stock.data ?? []).some((s) => s.item.barcode === c)) toast.info(`No item has barcode ${c}`) }} />
             <select aria-label="Category" className="input !w-auto" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">All categories</option>
               {INVENTORY_CATEGORIES.map((c) => <option key={c}>{c}</option>)}

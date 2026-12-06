@@ -79,14 +79,39 @@ booking channels; no-show rate.
 therapist performance, commission, leave, customers, gift vouchers, packages, appointments, stock on hand,
 stock movements, cash counts.
 
-## Coming in Part 2B
-- Full scheduling calendar (shift swaps, split shifts, holidays, overtime), attendance history and
-  timesheets, QR attendance, schedule-change requests.
-- Customer extras: confidential notes with consent, duplicate detection and merge, ratings and feedback,
-  waiting list, group bookings.
-- Towel laundry cycle, purchase orders, barcode camera scanning, stock forecasts, physical count sheets.
-- AI assistant (answers from real records, within the user's permissions).
-- Email / SMS / WhatsApp notifications (need paid external accounts), notification preferences.
+## Built in Part 2B (working, tested)
+
+**Team schedule** (Team Schedule page)
+- Week grid for every therapist: usual hours, changed days, days off, leave and closed holidays.
+- Change one day only (different hours, split shift with a longer break, or a day off). Bookings are never
+  cancelled: any that fall outside the new hours are listed for reassignment.
+- Holidays per branch or for all branches (closed = no bookings that day).
+- Shift requests from therapists (different hours, day off, swap with a colleague), approved or declined
+  by the manager, who sees the bookings it would affect first.
+- Attendance history and timesheets (late, breaks, worked hours, overtime from 15 minutes over), CSV/Excel/PDF.
+- QR check-in: a code at reception that changes every 30 seconds; can be made compulsory in Settings.
+
+**Customers**
+- Care notes (health, allergies, preferences) saved only with the customer's consent; therapists see the shared
+  part for their own bookings, and every view is logged.
+- Duplicate finder (same phone, email or name) and merge (history, invoices and points move across).
+- Ratings and feedback after a visit; low ratings alert the manager; replies; therapist rating on the profile.
+- Waiting list: when a booking is cancelled, matching waiting customers are offered the time.
+- Group bookings for 2 to 8 guests at once (all or nothing).
+
+**Inventory**
+- Towel and linen laundry cycle (send, receive, lost), purchase orders (suggested from low stock, sent,
+  received in full or in part, PDF), barcode scanning with the phone camera, stock forecasts (days left),
+  printable count sheets.
+
+**Assistant**: answers questions like "who is free now", "low stock" or "my leave balance" from the real records,
+within each person's own permissions. It is rule-based and runs on the spa's own data (no outside AI service).
+
+**Notification preferences**: each person can mute the kinds of alerts they do not want.
+
+## Still to come
+- Email / SMS / WhatsApp notifications (need a paid outside service).
+- Photos from the photo prompt pack (`docs/photo-prompts.md`) added to the dashboard and treatments.
 
 ## Later / not planned yet
 - Service extensions and corrections with approval, branch-specific and promotional prices.
