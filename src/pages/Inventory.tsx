@@ -247,6 +247,7 @@ function MoveModal({ row, branch, branches, onClose, onDone }: { row: StockRow; 
   const [min, setMin] = useState(String(row.min_level))
   const [max, setMax] = useState(row.max_level != null ? String(row.max_level) : '')
   const [loc, setLoc] = useState(row.storage_location ?? '')
+  const [price, setPrice] = useState(row.item.sale_price != null ? String(row.item.sale_price) : '')
   const n = Number(amount)
   const needReason = ['adjust', 'damaged', 'expired'].includes(type)
   const after = type === 'adjust' ? n : type === 'receive' ? row.quantity + n : row.quantity - n
@@ -302,6 +303,14 @@ function MoveModal({ row, branch, branches, onClose, onDone }: { row: StockRow; 
             <div className="col-span-2"><ActionButton size="sm" onAction={saveLevels} done="Levels saved">Save levels</ActionButton></div>
           </div>
         </details>
+        <details className="rounded-xl border border-line px-3 py-2">
+          <summary className="cursor-pointer py-1 text-sm font-semibold text-muted">Retail price{row.item.sale_price != null ? ` · ${qty(row.item.sale_price)}` : ' · not for sale'}</summary>
+          <div className="flex items-end gap-2 pb-2 pt-3">
+            <Field label="Price to customers (blank = not sold)" className="flex-1"><input className="input" type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+            <ActionButton size="sm" done="Price saved" onAction={async () => { await api.saveItem(row.item_id, { sale_price: price === '' ? null : Number(price) }); onDone() }}>Save price</ActionButton>
+          </div>
+          <p className="pb-2 text-xs text-muted">Items with a price can be sold at Billing. Selling takes them out of stock. Changes apply to all branches.</p>
+        </details>
         <p className="flex items-center gap-1.5 text-xs text-muted"><ArrowLeftRight className="h-3.5 w-3.5" /> Every movement is recorded with your name and cannot be edited later.</p>
       </div>
     </Modal>
@@ -332,6 +341,7 @@ function AddItemModal({ branch, onClose, onDone }: { branch: Branch; onClose: ()
         <Field label="Category"><select className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{INVENTORY_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
         <Field label="Unit"><select className="input" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })}>{UNITS.map((u) => <option key={u}>{u}</option>)}</select></Field>
         <Field label="Cost per unit"><input className="input" type="number" min="0" step="any" value={f.cost_per_unit ?? 0} onChange={(e) => setF({ ...f, cost_per_unit: Number(e.target.value) })} /></Field>
+        <Field label="Retail price (optional)" hint="Fill in to sell it at Billing"><input className="input" type="number" min="0" step="any" value={f.sale_price ?? ''} onChange={(e) => setF({ ...f, sale_price: e.target.value === '' ? null : Number(e.target.value) })} /></Field>
         <Field label="Opening stock"><input className="input" type="number" min="0" step="any" value={opening} onChange={(e) => setOpening(e.target.value)} /></Field>
         <Field label="Minimum level (alert)"><input className="input" type="number" min="0" step="any" value={min} onChange={(e) => setMin(e.target.value)} /></Field>
         <label className="col-span-2 flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 text-sm">

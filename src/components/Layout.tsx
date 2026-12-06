@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell, Boxes, CalendarDays, CalendarOff, ClipboardList, DoorOpen, Flower2, History, Home, LayoutDashboard, LogOut,
   Menu, Moon, Radio, Settings, Sparkles, Sun, User, Users, UserCog, CalendarCheck,
+  ReceiptText, Gift, Percent, TrendingUp, FileChartColumn, Coins, Wallet,
 } from 'lucide-react'
 import { BrandLockup, Lotus, Wordmark } from './brand'
 import { useAuth } from '../lib/auth'
@@ -21,6 +22,7 @@ export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: <LayoutDashboard className={I} />, roles: ALL_STAFF, end: true },
   { to: '/appointments', label: 'Appointments', icon: <CalendarDays className={I} />, roles: ALL_STAFF },
   { to: '/live', label: 'Live Therapist Status', icon: <Radio className={I} />, roles: ALL_STAFF },
+  { to: '/billing', label: 'Billing', icon: <ReceiptText className={I} />, roles: ALL_STAFF },
   { to: '/employees', label: 'Employees', icon: <UserCog className={I} />, roles: ['owner', 'manager'] },
   { to: '/leave', label: 'Leave Management', icon: <CalendarOff className={I} />, roles: ['owner', 'manager'] },
   { to: '/my-leave', label: 'My Leave', icon: <CalendarOff className={I} />, roles: ['manager', 'receptionist'] },
@@ -28,21 +30,27 @@ export const NAV: NavItem[] = [
   { to: '/inventory', label: 'Inventory', icon: <Boxes className={I} />, roles: ALL_STAFF },
   { to: '/customers', label: 'Customers', icon: <Users className={I} />, roles: ALL_STAFF },
   { to: '/services', label: 'Services', icon: <Sparkles className={I} />, roles: ALL_STAFF },
+  { to: '/offers', label: 'Offers', icon: <Gift className={I} />, roles: ALL_STAFF },
+  { to: '/commission', label: 'Commission', icon: <Percent className={I} />, roles: ['owner', 'manager'] },
+  { to: '/revenue', label: 'Revenue', icon: <TrendingUp className={I} />, roles: ['owner', 'manager'] },
+  { to: '/reports', label: 'Reports', icon: <FileChartColumn className={I} />, roles: ['owner', 'manager'] },
   { to: '/notifications', label: 'Notifications', icon: <Bell className={I} />, roles: ALL_STAFF },
   { to: '/settings', label: 'Settings', icon: <Settings className={I} />, roles: ['owner'] },
   // therapist (phone-first)
   { to: '/t/home', label: 'Home', icon: <Home className={I} />, roles: ['therapist'] },
   { to: '/t/schedule', label: 'My Schedule', icon: <CalendarDays className={I} />, roles: ['therapist'] },
   { to: '/t/sessions', label: 'My Sessions', icon: <ClipboardList className={I} />, roles: ['therapist'] },
+  { to: '/t/earnings', label: 'My Earnings', icon: <Coins className={I} />, roles: ['therapist'] },
   { to: '/t/leaves', label: 'My Leaves', icon: <CalendarOff className={I} />, roles: ['therapist'] },
   { to: '/t/profile', label: 'Profile', icon: <User className={I} />, roles: ['therapist'] },
   // customer
   { to: '/c/home', label: 'Home', icon: <Home className={I} />, roles: ['customer'] },
   { to: '/c/book', label: 'Treatments', icon: <Flower2 className={I} />, roles: ['customer'] },
   { to: '/c/bookings', label: 'Bookings', icon: <CalendarCheck className={I} />, roles: ['customer'] },
+  { to: '/c/wallet', label: 'Wallet', icon: <Wallet className={I} />, roles: ['customer'] },
   { to: '/c/profile', label: 'Profile', icon: <User className={I} />, roles: ['customer'] },
 ]
-const MOBILE_STAFF = ['/', '/appointments', '/live', '/rooms']
+const MOBILE_STAFF = ['/', '/appointments', '/live', '/billing']
 
 export function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))

@@ -13,11 +13,13 @@ const DESKTOP = { width: 1440, height: 900 }
 const PHONE = { width: 400, height: 860 }
 
 const ROLES = {
-  Owner: ['/', '/appointments', '/appointments?view=week', '/appointments?view=month', '/live', '/employees', '/leave', '/leave?tab=reassign', '/leave?tab=calendar', '/leave?tab=balances', '/leave?tab=types', '/rooms', '/inventory', '/inventory?tab=requests', '/inventory?tab=activity', '/customers', '/services', '/notifications', '/settings'],
-  Manager: ['/', '/appointments', '/live', '/employees', '/leave', '/my-leave', '/rooms', '/inventory', '/customers', '/services', '/notifications'],
-  Receptionist: ['/', '/appointments', '/live', '/my-leave', '/rooms', '/inventory', '/customers', '/services', '/notifications'],
-  Therapist: ['/t/home', '/t/schedule', '/t/sessions', '/t/leaves', '/t/profile', '/notifications'],
-  Customer: ['/c/home', '/c/book', '/c/bookings', '/c/profile', '/notifications'],
+  Owner: ['/', '/appointments', '/appointments?view=week', '/appointments?view=month', '/live', '/employees', '/leave', '/leave?tab=reassign', '/leave?tab=calendar', '/leave?tab=balances', '/leave?tab=types', '/rooms', '/inventory', '/inventory?tab=requests', '/inventory?tab=activity', '/customers', '/services', '/notifications', '/settings',
+          '/billing', '/billing?tab=invoices', '/billing?tab=cash', '/offers', '/commission', '/revenue', '/reports', '/reports?r=sales_daily', '/reports?r=therapists'],
+  Manager: ['/', '/appointments', '/live', '/employees', '/leave', '/my-leave', '/rooms', '/inventory', '/customers', '/services', '/notifications',
+            '/billing', '/offers', '/commission', '/revenue', '/reports?r=invoices'],
+  Receptionist: ['/', '/appointments', '/live', '/my-leave', '/rooms', '/inventory', '/customers', '/services', '/notifications', '/billing', '/billing?tab=cash', '/offers'],
+  Therapist: ['/t/home', '/t/schedule', '/t/sessions', '/t/earnings', '/t/leaves', '/t/profile', '/notifications'],
+  Customer: ['/c/home', '/c/book', '/c/bookings', '/c/wallet', '/c/profile', '/notifications'],
 }
 const problems = []
 const note = (m) => { problems.push(m); console.log('  ✗ ' + m) }
@@ -143,6 +145,35 @@ await step('therapist requests leave', async () => {
 })
 await page.setViewportSize(DESKTOP)
 
+console.log(`\nWorkflow: front desk bills the finished treatment   (${secs()})`)
+await login('Receptionist')
+await step("Layla's finished treatment is ready to bill", async () => {
+  await go('/billing')
+  await page.locator('main li', { hasText: 'Layla Al Mansoori' }).first().getByRole('button', { name: 'Bill' }).click()
+  await page.locator('[role=dialog]').getByText(/Head, Neck & Shoulder/).first().waitFor()
+})
+await step('add a tip and a promo code, pay by card', async () => {
+  const dlg = page.locator('[role=dialog]')
+  await dlg.getByRole('button', { name: 'Tip', exact: true }).click()
+  await dlg.getByRole('button', { name: 'Add', exact: true }).click()
+  await dlg.getByText(/^Tip for /).waitFor()
+  await dlg.getByPlaceholder('Promo code').fill('welcome15')
+  await dlg.getByRole('button', { name: 'Apply', exact: true }).click()
+  await page.getByText('Promo code applied').first().waitFor()
+  await dlg.getByText('WELCOME15').first().waitFor()
+  await page.screenshot({ path: `${SHOTS}/flow-4b-invoice.png` })
+  await dlg.getByRole('radio', { name: /Card/ }).click()
+  await dlg.getByRole('button', { name: /^Pay / }).click()
+  await page.getByText('Paid in full').waitFor()
+  await dlg.getByText(/points earned/).waitFor()
+  await page.screenshot({ path: `${SHOTS}/flow-4c-paid.png` })
+  await page.keyboard.press('Escape')
+})
+await step('cash count shows the day by payment method', async () => {
+  await go('/billing?tab=cash')
+  await page.getByText('Should be in the till').waitFor()
+})
+
 console.log(`\nWorkflow: manager decides leave and receives stock   (${secs()})`)
 await login('Manager')
 await step('leave review shows impact, approve works', async () => {
@@ -166,6 +197,25 @@ await step('manager receives stock', async () => {
   await page.locator('[role=dialog] input[type=number]').first().fill('10')
   await page.getByRole('button', { name: 'Save movement' }).click()
   await page.getByText('Stock updated').waitFor()
+})
+
+await step('revenue dashboard and a report download as Excel and PDF', async () => {
+  await go('/revenue')
+  await page.getByText('Net sales by day').waitFor()
+  await page.screenshot({ path: `${SHOTS}/flow-8-revenue.png` })
+  await go('/reports?r=sales_daily')
+  await page.locator('main table.data tbody tr').first().waitFor()
+  const [x] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Excel' }).click()])
+  if (!/\.xlsx$/.test(x.suggestedFilename())) throw new Error('Excel file name: ' + x.suggestedFilename())
+  const [p] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF' }).click()])
+  if (!/\.pdf$/.test(p.suggestedFilename())) throw new Error('PDF file name: ' + p.suggestedFilename())
+  await p.saveAs(`${SHOTS}/sample-report.pdf`)
+  await x.saveAs(`${SHOTS}/sample-report.xlsx`)
+})
+await step('commission statements load for last month', async () => {
+  await go('/commission')
+  await page.locator('main table.data tbody tr').first().waitFor()
+  await page.screenshot({ path: `${SHOTS}/flow-9-commission.png` })
 })
 
 console.log(`\nWorkflow: customer books online, then cancels   (${secs()})`)
@@ -208,6 +258,8 @@ await login('Owner')
 await page.screenshot({ path: `${SHOTS}/dark-owner-dashboard.png` })
 await go('/live')
 await page.screenshot({ path: `${SHOTS}/dark-owner-live.png` })
+await go('/revenue')
+await page.screenshot({ path: `${SHOTS}/dark-owner-revenue.png` })
 await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('sb-')).forEach((k) => localStorage.removeItem(k)))
 await page.goto(BASE + '/')
 await page.getByRole('button', { name: /^Owner/ }).waitFor()

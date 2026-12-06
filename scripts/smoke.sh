@@ -5,6 +5,9 @@
 # Usage: scripts/smoke.sh        (needs Google Chrome installed)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if (exec 3<>/dev/tcp/127.0.0.1/4173) 2>/dev/null; then
+  echo "Port 4173 is already in use (an old preview server?). Stop it first." >&2; exit 1
+fi
 env -u VITE_SUPABASE_URL -u VITE_SUPABASE_ANON_KEY npx vite build --logLevel error
 npx vite preview --port 4173 --strictPort --host 127.0.0.1 >/dev/null 2>&1 & PREV=$!
 trap 'kill $PREV 2>/dev/null || true' EXIT

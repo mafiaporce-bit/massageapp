@@ -10,7 +10,7 @@ Massage spa management system: bookings, live therapist/room status, leave, inve
 - **Hosting:** Netlify (`netlify.toml`). **Database:** none connected yet → the app runs in **on-device mode** (below).
   Supabase project `spa-manager` comes later (README "Install").
 - **GitHub repo:** `mafiaporce-bit/massageapp` (keep it private).
-- **Status:** Part 1 done. Part 2 (money, reports, dashboards, AI assistant…) is listed in `FEATURES.md`.
+- **Status:** Part 1 and Part 2A (billing, commission, offers, revenue, reports) done. Part 2B is listed in `FEATURES.md`.
 
 ## The one big rule
 **All business rules live in the database, not in the screens.** The browser only has the public key.
@@ -28,6 +28,9 @@ protected by Row Level Security. Never "fix" a rule only in React.
 | `migrations/0005_demo_tools.sql` | `_demo_generate_day`, `_demo_finalize`, `demo_touch` (demo only). |
 | `migrations/0006_realtime_storage.sql` | Realtime tables, private `leave-docs` bucket. |
 | `migrations/0007_branding.sql` | Editable `tagline` setting (shown under the business name). |
+| `migrations/0008_billing.sql` | Invoices, lines, payments, offers tables, `_invoices_recalc` (discounts, VAT, commission; set-based), `_invoice_finalize`, `create_invoice`, `invoice_add_line`, discounts/promo/package use, `add_payment` (split, deposits, change, voucher, points), `refund_invoice`, `void_invoice`, `invoice_detail`, `list_invoices`, `unbilled_appointments`, cash count, `_num()`, billing settings. |
+| `migrations/0009_offers_commission_reports.sql` | Voucher/membership/package admin, `adjust_loyalty`, `customer_wallet`, therapist pay, `_therapist_month`, statements (build, adjust, lock, unlock), `my_earnings`, `revenue_overview`, `run_report` (all reports in one function). |
+| `migrations/0010_demo_billing.sql` | `_demo_bill` (bills finished demo bookings, no temp tables), `demo_touch` now also bills. |
 | `migrations/9999_function_grants.sql` | Function permissions. Always the **last** file; re-run after adding any function. |
 | `seed.sql` | Fictional demo data (rows have `is_demo = true`). |
 
@@ -56,15 +59,29 @@ notifications, audit_logs, settings`.
 | `components/BookingModal.tsx` | Front-desk booking form (customer → service → date → therapist → time). |
 | `components/AppointmentModal.tsx` | One appointment + actions (check in, start, complete, move, cancel) and `ApptRow`. |
 | `components/StockRequestModal.tsx` | Request supplies / report damaged or missing. |
+| `components/InvoiceModal.tsx` | The till: items, customer, package use, discount/promo, payments, refund, cancel, printable receipt. |
+| `components/WalletView.tsx` | Customer points, membership, packages, vouchers, invoices (staff + customer). |
+| `components/charts.tsx` | `BarChart` (hover/tap tooltip, drill-down), `HBars`, `Delta`. One measure per chart. |
+| `lib/export.ts` | CSV, Excel (.xlsx via fflate) and PDF (jsPDF, loaded only when used) downloads. |
 | `pages/Login.tsx` | Sign in, customer sign-up, demo logins. |
 | `pages/Dashboard.tsx` | Staff home: today's numbers, coming up, workload. |
 | `pages/Appointments.tsx` | Day grid (PC) / list (phone), week, month. |
 | `pages/LiveStatus.tsx` | Therapist cards with status colour and countdown. |
 | `pages/Employees.tsx` | Staff list, skills + weekly hours editor, owner adds staff / changes role. |
 | `pages/Leave.tsx` | Requests + review (impact), needs reassignment, team calendar, balances, leave types. |
-| `pages/Rooms.tsx`, `Inventory.tsx`, `Customers.tsx`, `Services.tsx`, `Notifications.tsx`, `Settings.tsx` | As named. Settings = policies, branches, audit log, demo. |
-| `pages/therapist/*` | `Home` (check in, session countdown), `Schedule`, `Sessions`, `Leaves` (also "My Leave" for staff), `Profile`. |
-| `pages/customer/*` | `Home` (design home), `Book` (= Treatments, online booking), `Bookings` (cancel / reschedule). |
+| `pages/Rooms.tsx`, `Inventory.tsx`, `Customers.tsx`, `Services.tsx`, `Notifications.tsx`, `Settings.tsx` | As named. Settings = policies, billing & tax, branches, audit log, demo. |
+| `pages/Billing.tsx` | Till (ready to bill, open invoices), invoice history, cash count. `?invoice=<id>` opens one. |
+| `pages/Offers.tsx`, `Commission.tsx`, `Revenue.tsx`, `Reports.tsx` | Memberships/packages/vouchers/promos/loyalty; statements + pay + tiers; owner dashboard; reports + export. |
+| `pages/therapist/*` | `Home`, `Schedule`, `Sessions`, `Earnings` (My Earnings), `Leaves` (also "My Leave" for staff), `Profile`. |
+| `pages/customer/*` | `Home` (design home), `Book` (= Treatments), `Bookings` (cancel / reschedule), `Wallet`. |
+
+## Money rules (Part 2A)
+- Prices include VAT by default (`tax_inclusive`, `tax_rate` 5). Tips and gift vouchers are not taxed or discounted.
+- A booking can be on only one live invoice (unique index). Commission is earned when the invoice is paid, on the
+  pre-VAT price; refunds in a month take back their share. Locked statements never change unless the owner unlocks.
+- Front desk discount limit = `max_staff_discount_percent`; managers any. Refunds: managers/owner only.
+- Points: earned on cash/card/transfer paid (not tips), `loyalty_earn_per`, worth `loyalty_point_value`.
+- Number text in SQL messages: use `_num(x)` (Postgres `to_char` has no `#` pattern).
 
 ## Look and layout ("Séréna" theme)
 - Colours are CSS variables in `src/index.css`. Light = warm ivory page, deep forest-green actions, gold
@@ -97,10 +114,11 @@ notifications, audit_logs, settings`.
 - Leave documents: private bucket `leave-docs`, path `<user id>/<file>`.
 
 ## Tests and checks
-- `npm test` — 42 workflow tests on the real migrations + seed in an in-memory Postgres (PGlite). No setup needed.
+- `npm test` — 66 tests (`workflows`, `billing`) on the real migrations + seed in an in-memory Postgres (PGlite).
 - `TEST_DATABASE_URL=… npm test` — also runs the simultaneous-booking race test on a real Postgres.
 - `scripts/smoke.sh` — builds in on-device mode and runs `tests/e2e/smoke.mjs` in Chrome: every role and screen
-  (PC + phone), booking → check-in → session → stock, leave decision, stock, online booking, data kept after reload.
+  (PC + phone), booking → check-in → session → billing (tip, promo, card) → cash count, leave, stock, revenue,
+  report Excel/PDF download, commission, online booking, data kept after reload. Fails if port 4173 is busy.
 - `npm run build` — type-check + production build.
 
 ## Release steps

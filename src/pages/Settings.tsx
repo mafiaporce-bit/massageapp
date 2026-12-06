@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Building2, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { Building2, ReceiptText, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useLoad } from '../lib/hooks'
@@ -19,7 +19,7 @@ const NUMBERS: { key: string; label: string; hint: string; unit: string }[] = [
 export default function SettingsPage() {
   const a = useAuth()
   const ask = useAsk()
-  const [tab, setTab] = useState<'policies' | 'branches' | 'audit' | 'security'>('policies')
+  const [tab, setTab] = useState<'policies' | 'billing' | 'branches' | 'audit' | 'security'>('policies')
   const [vals, setVals] = useState<Record<string, string>>({})
   const [branchEdit, setBranchEdit] = useState<Partial<Branch> | null>(null)
   useEffect(() => {
@@ -57,7 +57,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" subtitle="Business policies, branches and the audit trail" />
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'policies', label: 'Policies' }, { key: 'branches', label: 'Branches' }, { key: 'audit', label: 'Audit log' }, { key: 'security', label: 'Security & demo' }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'policies', label: 'Policies' }, { key: 'billing', label: 'Billing & tax' }, { key: 'branches', label: 'Branches' }, { key: 'audit', label: 'Audit log' }, { key: 'security', label: 'Security & demo' }]} />
 
       {tab === 'policies' && (
         <Card className="max-w-2xl p-5">
@@ -76,6 +76,8 @@ export default function SettingsPage() {
           <p className="mt-3 text-xs text-muted">Leave allowances are under Leave Management → Leave types. Every change here is written to the audit log.</p>
         </Card>
       )}
+
+      {tab === 'billing' && <BillingSettings />}
 
       {tab === 'branches' && (
         <>
@@ -176,5 +178,47 @@ export default function SettingsPage() {
         </div>
       </Modal>
     </>
+  )
+}
+
+function BillingSettings() {
+  const a = useAuth()
+  const [v, setV] = useState({ tax_rate: '', tax_inclusive: true, tax_number: '', receipt_footer: '', max_staff_discount_percent: '', product_commission_percent: '' })
+  useEffect(() => {
+    setV({
+      tax_rate: String(a.settings.tax_rate ?? 5), tax_inclusive: a.settings.tax_inclusive !== false, tax_number: String(a.settings.tax_number ?? ''),
+      receipt_footer: String(a.settings.receipt_footer ?? ''), max_staff_discount_percent: String(a.settings.max_staff_discount_percent ?? 10),
+      product_commission_percent: String(a.settings.product_commission_percent ?? 5),
+    })
+  }, [a.settings])
+  const save = async () => {
+    const nums = ['tax_rate', 'max_staff_discount_percent', 'product_commission_percent'] as const
+    for (const k of nums) if (v[k] === '' || Number.isNaN(Number(v[k])) || Number(v[k]) < 0) throw new Error('Enter numbers of 0 or more')
+    const jobs: Promise<void>[] = []
+    for (const k of nums) if (Number(v[k]) !== Number(a.settings[k])) jobs.push(api.setSetting(k, Number(v[k])))
+    if (v.tax_inclusive !== (a.settings.tax_inclusive !== false)) jobs.push(api.setSetting('tax_inclusive', v.tax_inclusive))
+    if (v.tax_number.trim() !== (a.settings.tax_number ?? '')) jobs.push(api.setSetting('tax_number', v.tax_number.trim()))
+    if (v.receipt_footer.trim() !== (a.settings.receipt_footer ?? '')) jobs.push(api.setSetting('receipt_footer', v.receipt_footer.trim()))
+    await Promise.all(jobs)
+    await a.refresh()
+  }
+  return (
+    <Card className="max-w-2xl p-5">
+      <div className="mb-4 flex items-center gap-2 text-brand"><ReceiptText className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">Billing and tax</span></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="VAT rate (%)" hint="UAE VAT is 5%"><input className="input" type="number" min="0" max="50" step="0.01" value={v.tax_rate} onChange={(e) => setV({ ...v, tax_rate: e.target.value })} /></Field>
+        <Field label="Prices on the menu" hint="Changing this affects new invoices only">
+          <select className="input" value={v.tax_inclusive ? 'in' : 'ex'} onChange={(e) => setV({ ...v, tax_inclusive: e.target.value === 'in' })}>
+            <option value="in">Already include VAT</option><option value="ex">VAT is added on top</option>
+          </select>
+        </Field>
+        <Field label="Tax registration number (TRN)" hint="Printed on receipts"><input className="input" maxLength={30} value={v.tax_number} onChange={(e) => setV({ ...v, tax_number: e.target.value })} /></Field>
+        <Field label="Front desk discount limit (%)" hint="Managers and the owner can give more"><input className="input" type="number" min="0" max="100" value={v.max_staff_discount_percent} onChange={(e) => setV({ ...v, max_staff_discount_percent: e.target.value })} /></Field>
+        <Field label="Retail commission (%)" hint="What a therapist earns on products they sell"><input className="input" type="number" min="0" max="100" value={v.product_commission_percent} onChange={(e) => setV({ ...v, product_commission_percent: e.target.value })} /></Field>
+        <Field label="Receipt footer" className="sm:col-span-2"><input className="input" maxLength={160} value={v.receipt_footer} onChange={(e) => setV({ ...v, receipt_footer: e.target.value })} /></Field>
+      </div>
+      <div className="mt-4"><ActionButton variant="primary" onAction={save} done="Billing settings saved">Save billing settings</ActionButton></div>
+      <p className="mt-3 text-xs text-muted">Treatment commission rates are set per service (Services) or per therapist (Commission → Pay). Loyalty points are under Offers.</p>
+    </Card>
   )
 }

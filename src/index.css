@@ -113,6 +113,7 @@
   table.data th { @apply text-left text-xs font-semibold uppercase tracking-wide text-muted px-3 py-2.5 border-b border-line whitespace-nowrap; }
   table.data td { @apply px-3 py-3 border-b border-line/70 align-middle; }
   table.data tr:last-child td { @apply border-b-0; }
+  table.data th.text-right, table.data td.text-right { text-align: right; }
   .hairline { background: linear-gradient(90deg, transparent, rgb(var(--accent) / 0.7), transparent); height: 1px; }
   .panel-deep { background: rgb(var(--deep)); color: rgb(var(--deep-ink)); }
 }
@@ -126,7 +127,10 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.receipt-root { display: none; }
 @media print {
   .no-print { display: none !important; }
+  body.printing-receipt > *:not(.receipt-root) { display: none !important; }
+  body.printing-receipt .receipt-root { display: block !important; }
   body { background: white; color: black; }
 }

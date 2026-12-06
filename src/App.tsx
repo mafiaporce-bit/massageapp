@@ -26,6 +26,13 @@ const MyProfile = lazy(() => import('./pages/therapist/Profile'))
 const CHome = lazy(() => import('./pages/customer/Home'))
 const CBook = lazy(() => import('./pages/customer/Book'))
 const CBookings = lazy(() => import('./pages/customer/Bookings'))
+const CWallet = lazy(() => import('./pages/customer/Wallet'))
+const Billing = lazy(() => import('./pages/Billing'))
+const Offers = lazy(() => import('./pages/Offers'))
+const Commission = lazy(() => import('./pages/Commission'))
+const Revenue = lazy(() => import('./pages/Revenue'))
+const Reports = lazy(() => import('./pages/Reports'))
+const TEarnings = lazy(() => import('./pages/therapist/Earnings'))
 
 function Center({ children }: { children: React.ReactNode }) {
   return <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-5 p-6 text-center">{children}</div>
@@ -72,6 +79,11 @@ export default function App() {
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/customers" element={<Customers />} />
               <Route path="/services" element={<Services />} />
+              <Route path="/billing" element={<Billing />} />
+              <Route path="/offers" element={<Offers />} />
+              {mgr && <Route path="/commission" element={<Commission />} />}
+              {mgr && <Route path="/revenue" element={<Revenue />} />}
+              {mgr && <Route path="/reports" element={<Reports />} />}
               {mgr && <Route path="/employees" element={<Employees />} />}
               {mgr && <Route path="/leave" element={<Leave />} />}
               {role !== 'owner' && <Route path="/my-leave" element={<MyLeaves />} />}
@@ -83,6 +95,7 @@ export default function App() {
               <Route path="/t/home" element={<THome />} />
               <Route path="/t/schedule" element={<TSchedule />} />
               <Route path="/t/sessions" element={<TSessions />} />
+              <Route path="/t/earnings" element={<TEarnings />} />
               <Route path="/t/leaves" element={<MyLeaves />} />
               <Route path="/t/profile" element={<MyProfile />} />
             </>
@@ -92,6 +105,7 @@ export default function App() {
               <Route path="/c/home" element={<CHome />} />
               <Route path="/c/book" element={<CBook />} />
               <Route path="/c/bookings" element={<CBookings />} />
+              <Route path="/c/wallet" element={<CWallet />} />
               <Route path="/c/profile" element={<MyProfile />} />
             </>
           )}

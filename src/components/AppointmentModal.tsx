@@ -1,6 +1,7 @@
 // One appointment: details plus the actions this user is allowed to take.
 import { useEffect, useState, type ReactNode } from 'react'
-import { AlertTriangle, CalendarClock, CheckCircle2, DoorOpen, LogIn, Play, UserRound, UserX, XCircle } from 'lucide-react'
+import { AlertTriangle, CalendarClock, CheckCircle2, DoorOpen, LogIn, Play, ReceiptText, UserRound, UserX, XCircle } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useLoad, useNow } from '../lib/hooks'
@@ -51,6 +52,7 @@ export function AppointmentModal({ appt, onClose, onChanged, startInReschedule }
   const now = useNow(1000)
   const [busy, setBusy] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
+  const nav = useNavigate()
   const role = profile!.role
   const staff = role === 'owner' || role === 'manager' || role === 'receptionist'
 
@@ -92,6 +94,12 @@ export function AppointmentModal({ appt, onClose, onChanged, startInReschedule }
           {appt.status === 'checked_in' && (staff || role === 'therapist') && <Button variant="primary" busy={busy === 'start'} icon={<Play className="h-4 w-4" />} onClick={() => void run('start', () => api.startSession(appt.id), 'Session started', false)}>Start session</Button>}
           {appt.status === 'in_progress' && (staff || role === 'therapist') && <Button variant="primary" busy={busy === 'complete'} icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void complete()}>Complete session</Button>}
           {(appt.status === 'confirmed' || (appt.status === 'checked_in' && staff)) && role !== 'therapist' && <Button icon={<CalendarClock className="h-4 w-4" />} onClick={() => setMoving(true)}>{appt.therapist_on_leave ? 'Reassign / move' : 'Reschedule'}</Button>}
+          {['checked_in', 'in_progress', 'completed'].includes(appt.status) && staff && (
+            <Button busy={busy === 'bill'} icon={<ReceiptText className="h-4 w-4" />} onClick={async () => {
+              setBusy('bill')
+              try { const id = await api.createInvoice({ appointmentId: appt.id }); onClose(); nav(`/billing?invoice=${id}`) } catch (e) { toast.error(e) } finally { setBusy(null) }
+            }}>Bill</Button>
+          )}
           {appt.status === 'confirmed' && staff && started && <Button busy={busy === 'ns'} icon={<UserX className="h-4 w-4" />} onClick={() => void run('ns', () => api.noShow(appt.id), 'Marked as no-show')}>No-show</Button>}
           {(appt.status === 'confirmed' || (appt.status === 'checked_in' && staff)) && role !== 'therapist' && <Button variant="danger" busy={busy === 'cancel'} icon={<XCircle className="h-4 w-4" />} onClick={() => void cancel()}>Cancel</Button>}
         </>

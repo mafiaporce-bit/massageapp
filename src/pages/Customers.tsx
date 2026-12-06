@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CalendarPlus, History, Pencil, Search, UserPlus, Users } from 'lucide-react'
+import { CalendarPlus, History, Pencil, Search, UserPlus, Users, Wallet } from 'lucide-react'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useDebounced, useLoad } from '../lib/hooks'
@@ -8,6 +8,7 @@ import type { Appt, Customer } from '../lib/types'
 import { ActionButton, Avatar, Badge, Button, Card, Empty, Field, Loadable, Modal, PageHeader, Spinner } from '../components/ui'
 import { AppointmentModal, ApptRow } from '../components/AppointmentModal'
 import { BookingModal } from '../components/BookingModal'
+import { WalletView } from '../components/WalletView'
 
 export default function Customers() {
   const { branch, branches, currency } = useAuth()
@@ -17,6 +18,8 @@ export default function Customers() {
   const [history, setHistory] = useState<Customer | null>(null)
   const [book, setBook] = useState<Customer | null>(null)
   const [appt, setAppt] = useState<Appt | null>(null)
+  const [walletFor, setWalletFor] = useState<Customer | null>(null)
+  const wallet = useLoad(() => (walletFor ? api.wallet(walletFor.id) : Promise.resolve(undefined)), [walletFor?.id])
 
   const list = useLoad(() => api.customers(term, 60), [term])
   const therapists = useLoad(() => api.therapists(null), [])
@@ -59,6 +62,7 @@ export default function Customers() {
                     <div className="flex-1" />
                     <Button size="sm" variant="ghost" aria-label="Edit" onClick={() => setEdit(c)}><Pencil className="h-3.5 w-3.5" /></Button>
                     <Button size="sm" variant="ghost" aria-label="Visit history" onClick={() => setHistory(c)}><History className="h-4 w-4" /></Button>
+                    <Button size="sm" variant="ghost" aria-label="Wallet" onClick={() => setWalletFor(c)}><Wallet className="h-4 w-4" /></Button>
                     <Button size="sm" icon={<CalendarPlus className="h-3.5 w-3.5" />} onClick={() => setBook(c)}>Book</Button>
                   </div>
                 </Card>
@@ -104,6 +108,9 @@ export default function Customers() {
             <div className="space-y-2">{[...visits.data].reverse().map((a) => <ApptRow key={a.id} a={a} tz={a.timezone} onPick={setAppt} showDate />)}</div>
           </>
         )}
+      </Modal>
+      <Modal open={!!walletFor} onClose={() => { setWalletFor(null); void list.reload(true) }} wide title={walletFor?.full_name ?? ''} subtitle="Wallet: points, membership, packages and invoices">
+        {wallet.data === undefined ? <Spinner /> : <WalletView w={wallet.data} staff onChanged={() => void wallet.reload(true)} />}
       </Modal>
       <AppointmentModal appt={appt} onClose={() => setAppt(null)} onChanged={() => void visits.reload(true)} />
       {branch && <BookingModal open={!!book} branch={branch} initial={{ customer: book }} onClose={() => setBook(null)} onBooked={() => undefined} />}

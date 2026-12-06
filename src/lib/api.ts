@@ -6,6 +6,8 @@ import { LOCAL_MODE, localFiles, supabase } from './supabase'
 import type {
   Appt, AuditLog, BoardRow, Branch, Customer, InventoryItem, LeaveBalance, LeaveImpact, LeaveRequest, LeaveType,
   Notification, Recommendation, Room, Schedule, Service, StockRequest, StockRow, StockTx, Therapist, Profile, Attendance,
+  CashSummary, CommissionTier, Earnings, InvoiceDetail, InvoiceRow, LineKind, MembershipPlan, PackageDef, PayMethod, PromoCode,
+  Report, RevenueOverview, Statement, TherapistPay, Unbilled, Voucher, Wallet,
 } from './types'
 
 function friendly(e: { message?: string; code?: string } | null): string {
@@ -193,9 +195,10 @@ export const api = {
   // ---------- inventory ----------
   stock: async (branchId: string) =>
     (await q<StockRow[]>(supabase.from('inventory_stock').select('*,item:inventory_items!inner(*)').eq('branch_id', branchId)))
-      .map((r) => ({ ...num(r, ['quantity', 'min_level', 'max_level']), item: num(r.item, ['cost_per_unit']) }))
+      .map((r) => ({ ...num(r, ['quantity', 'min_level', 'max_level']), item: num(r.item, ['cost_per_unit', 'sale_price']) }))
       .sort((a, b) => a.item.category.localeCompare(b.item.category) || a.item.name.localeCompare(b.item.name)),
-  items: async () => (await q<InventoryItem[]>(supabase.from('inventory_items').select('*').eq('is_active', true).order('name'))),
+  items: async () => (await q<InventoryItem[]>(supabase.from('inventory_items').select('*').eq('is_active', true).order('name')))
+    .map((r) => num(r, ['cost_per_unit', 'sale_price'])),
   saveItem: (id: string | null, row: Partial<InventoryItem>) =>
     id ? q<InventoryItem>(supabase.from('inventory_items').update(row).eq('id', id).select().single())
        : q<InventoryItem>(supabase.from('inventory_items').insert(row).select().single()),
@@ -231,4 +234,95 @@ export const api = {
   markRead: (id: string) => q(supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)),
   markAllRead: () => q(supabase.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null)),
   audit: (limit = 150) => q<AuditLog[]>(supabase.from('audit_logs').select('*').order('id', { ascending: false }).limit(limit)),
+
+  // ---------- billing / point of sale ----------
+  createInvoice: (a: { branchId?: string | null; customerId?: string | null; appointmentId?: string | null }) =>
+    rpc<string>('create_invoice', { p_branch_id: a.branchId ?? null, p_customer_id: a.customerId ?? null, p_appointment_id: a.appointmentId ?? null }),
+  invoice: (id: string) => rpc<InvoiceDetail>('invoice_detail', { p_invoice_id: id }),
+  addLine: (invoiceId: string, kind: LineKind, o: { refId?: string | null; qty?: number; amount?: number | null; therapistId?: string | null; note?: string | null } = {}) =>
+    rpc<string>('invoice_add_line', {
+      p_invoice_id: invoiceId, p_kind: kind, p_ref_id: o.refId ?? null, p_qty: o.qty ?? 1, p_amount: o.amount ?? null,
+      p_therapist_id: o.therapistId ?? null, p_note: o.note ?? null,
+    }),
+  removeLine: (lineId: string) => rpc<void>('invoice_remove_line', { p_line_id: lineId }),
+  setInvoiceCustomer: (invoiceId: string, customerId: string | null) => rpc<void>('invoice_set_customer', { p_invoice_id: invoiceId, p_customer_id: customerId }),
+  setDiscount: (invoiceId: string, kind: 'percent' | 'fixed' | null, value: number | null, reason: string | null) =>
+    rpc<void>('invoice_set_discount', { p_invoice_id: invoiceId, p_kind: kind, p_value: value, p_reason: reason }),
+  applyPromo: (invoiceId: string, code: string | null) => rpc<{ discount_total: number; total: number }>('invoice_apply_promo', { p_invoice_id: invoiceId, p_code: code }),
+  usePackage: (lineId: string, customerPackageId: string | null) => rpc<void>('invoice_use_package', { p_line_id: lineId, p_customer_package_id: customerPackageId }),
+  pay: (invoiceId: string, method: PayMethod, o: { amount?: number | null; reference?: string | null; voucherCode?: string | null; points?: number | null }) =>
+    rpc<{ paid: number; change: number; balance: number; status: string }>('add_payment', {
+      p_invoice_id: invoiceId, p_method: method, p_amount: o.amount ?? null, p_reference: o.reference ?? null,
+      p_voucher_code: o.voucherCode ?? null, p_points: o.points ?? null,
+    }),
+  closeInvoice: (invoiceId: string) => rpc<void>('close_invoice', { p_invoice_id: invoiceId }),
+  refund: (invoiceId: string, amount: number, method: string, reason: string) =>
+    rpc<{ status: string }>('refund_invoice', { p_invoice_id: invoiceId, p_amount: amount, p_method: method, p_reason: reason }),
+  voidInvoice: (invoiceId: string, reason: string) => rpc<void>('void_invoice', { p_invoice_id: invoiceId, p_reason: reason }),
+  invoices: async (f: { branchId?: string | null; from?: string | null; to?: string | null; status?: string | null; search?: string | null }) =>
+    (await rpc<InvoiceRow[]>('list_invoices', {
+      p_branch_id: f.branchId ?? null, p_from: f.from ?? null, p_to: f.to ?? null, p_status: f.status ?? null, p_search: f.search ?? null,
+    })).map((r) => num(r, ['total', 'paid_total', 'balance', 'refunded_total'])),
+  unbilled: async (branchId: string, date?: string | null) =>
+    (await rpc<Unbilled[]>('unbilled_appointments', { p_branch_id: branchId, p_date: date ?? null })).map((r) => num(r, ['price'])),
+  cashSummary: (branchId: string, date: string) => rpc<CashSummary>('cash_summary', { p_branch_id: branchId, p_date: date }),
+  saveCashCount: (branchId: string, date: string, float: number, counted: number, note: string | null) =>
+    rpc<unknown>('save_cash_count', { p_branch_id: branchId, p_date: date, p_opening_float: float, p_counted: counted, p_note: note }),
+
+  // ---------- offers ----------
+  plans: async (all = false) => {
+    let s = supabase.from('membership_plans').select('*').order('price')
+    if (!all) s = s.eq('is_active', true)
+    return (await q<MembershipPlan[]>(s)).map((r) => num(r, ['price', 'service_discount_percent', 'product_discount_percent']))
+  },
+  savePlan: (id: string | null, row: Partial<MembershipPlan>) =>
+    id ? q(supabase.from('membership_plans').update(row).eq('id', id)) : q(supabase.from('membership_plans').insert(row)),
+  packages: async (all = false) => {
+    let s = supabase.from('packages').select('*').order('name')
+    if (!all) s = s.eq('is_active', true)
+    return (await q<PackageDef[]>(s)).map((r) => num(r, ['price']))
+  },
+  savePackage: (id: string | null, row: Partial<PackageDef>) =>
+    id ? q(supabase.from('packages').update(row).eq('id', id)) : q(supabase.from('packages').insert(row)),
+  promos: async () => (await q<PromoCode[]>(supabase.from('promo_codes').select('*').order('created_at', { ascending: false })))
+    .map((r) => num(r, ['value', 'min_spend'])),
+  savePromo: (id: string | null, row: Partial<PromoCode>) => {
+    if (id) { const { code: _c, used_count: _u, ...rest } = row; return q(supabase.from('promo_codes').update(rest).eq('id', id)) }
+    return q(supabase.from('promo_codes').insert(row))
+  },
+  vouchers: async () => (await q<Voucher[]>(supabase.from('vouchers').select('*').order('created_at', { ascending: false }).limit(300)))
+    .map((r) => num(r, ['initial_value', 'balance'])),
+  issueVoucher: (value: number, recipient: string | null, expires: string | null, note: string) =>
+    rpc<Voucher>('issue_voucher', { p_value: value, p_recipient: recipient, p_expires_on: expires, p_note: note }),
+  voidVoucher: (id: string, reason: string) => rpc<void>('void_voucher', { p_id: id, p_reason: reason }),
+  cancelMembership: (id: string, reason: string) => rpc<void>('cancel_membership', { p_id: id, p_reason: reason }),
+  cancelCustomerPackage: (id: string, reason: string) => rpc<void>('cancel_customer_package', { p_id: id, p_reason: reason }),
+  adjustPoints: (customerId: string, points: number, reason: string) =>
+    rpc<number>('adjust_loyalty', { p_customer_id: customerId, p_points: points, p_reason: reason }),
+  wallet: (customerId?: string | null) => rpc<Wallet>('customer_wallet', { p_customer_id: customerId ?? null }),
+
+  // ---------- commission & salary ----------
+  tiers: async () => (await q<CommissionTier[]>(supabase.from('commission_tiers').select('*').order('min_revenue')))
+    .map((r) => num(r, ['min_revenue', 'bonus_percent'])),
+  saveTier: (id: string | null, row: Partial<CommissionTier>) =>
+    id ? q(supabase.from('commission_tiers').update(row).eq('id', id)) : q(supabase.from('commission_tiers').insert(row)),
+  deleteTier: (id: string) => q(supabase.from('commission_tiers').delete().eq('id', id)),
+  therapistPay: async () => (await q<TherapistPay[]>(supabase.from('therapist_pay').select('*')))
+    .map((r) => num(r, ['base_salary', 'commission_percent'])),
+  setTherapistPay: (therapistId: string, baseSalary: number, commissionPercent: number | null) =>
+    rpc<void>('set_therapist_pay', { p_therapist_id: therapistId, p_base_salary: baseSalary, p_commission_percent: commissionPercent }),
+  buildStatements: (branchId: string, month: string) => rpc<number>('build_commission_statements', { p_branch_id: branchId, p_month: month }),
+  statements: async (branchId: string, month: string) =>
+    (await rpc<Statement[]>('list_commission_statements', { p_branch_id: branchId, p_month: month }))
+      .map((r) => num(r, ['service_revenue', 'service_commission', 'product_commission', 'tier_percent', 'tier_bonus', 'refund_deduction', 'tips', 'base_salary', 'adjustment', 'total'])),
+  adjustStatement: (id: string, amount: number, note: string | null) => rpc<void>('set_statement_adjustment', { p_id: id, p_amount: amount, p_note: note }),
+  lockStatements: (branchId: string, month: string) => rpc<number>('lock_commission_statements', { p_branch_id: branchId, p_month: month }),
+  unlockStatement: (id: string) => rpc<void>('unlock_commission_statement', { p_id: id }),
+  myEarnings: (month: string) => rpc<Earnings>('my_earnings', { p_month: month }),
+
+  // ---------- revenue & reports ----------
+  revenue: (from: string, to: string, branchId: string | null) =>
+    rpc<RevenueOverview>('revenue_overview', { p_from: from, p_to: to, p_branch_id: branchId }),
+  report: (key: string, from: string, to: string, branchId: string | null) =>
+    rpc<Report>('run_report', { p_report: key, p_from: from, p_to: to, p_branch_id: branchId }),
 }

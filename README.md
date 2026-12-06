@@ -4,8 +4,8 @@ Massage spa smart business management system: bookings that cannot double-book, 
 room status, leave management, inventory, and separate screens for owner, manager, receptionist,
 therapist and customer. Works on PC, tablet, Android and iPhone, and installs as an app (PWA).
 
-**This is Part 1** (operations). See [`FEATURES.md`](FEATURES.md) for exactly what is built and what
-comes in Part 2. Security notes are in [`SECURITY.md`](SECURITY.md). The code map is [`CLAUDE.md`](CLAUDE.md).
+**Built so far: Part 1** (operations) **and Part 2A** (billing, commission, offers, revenue dashboard, reports).
+See [`FEATURES.md`](FEATURES.md) for exactly what is built and what comes in Part 2B. Security notes are in [`SECURITY.md`](SECURITY.md). The code map is [`CLAUDE.md`](CLAUDE.md).
 
 | | |
 |---|---|
@@ -82,6 +82,17 @@ Every demo row is marked `is_demo = true`. Today's sample bookings are topped up
 Easiest and safest: create a **fresh** Supabase project and run the migrations without the seed.
 To clean an existing one, run in the SQL Editor (deletes demo rows only):
 ```sql
+-- billing first (it points at bookings, customers and stock)
+delete from commission_statements where branch_id in (select id from branches where is_demo);
+delete from therapist_pay where therapist_id in (select id from therapists where is_demo);
+delete from loyalty_transactions where customer_id in (select id from customers where is_demo);
+delete from payments where branch_id in (select id from branches where is_demo);
+delete from customer_packages where is_demo;  delete from customer_memberships where is_demo;  delete from vouchers where is_demo;
+delete from invoice_lines where invoice_id in (select id from invoices where branch_id in (select id from branches where is_demo));
+delete from invoices where branch_id in (select id from branches where is_demo);
+delete from cash_counts where branch_id in (select id from branches where is_demo);
+delete from invoice_counters where branch_id in (select id from branches where is_demo);
+delete from packages where is_demo;  delete from membership_plans where is_demo;  delete from promo_codes where is_demo;
 delete from inventory_transactions where branch_id in (select id from branches where is_demo);
 delete from appointments   where branch_id in (select id from branches where is_demo);
 delete from stock_requests where branch_id in (select id from branches where is_demo);
@@ -107,7 +118,7 @@ Then set `VITE_DEMO_MODE=false` on Netlify and redeploy.
 
 ## Tests
 ```bash
-npm test                                   # 42 workflow tests, no setup needed (in-memory Postgres)
+npm test                                   # 66 tests (bookings, leave, stock, billing, commission, reports), no setup needed
 TEST_DATABASE_URL=postgres://… npm test    # adds the simultaneous-booking race test (needs scripts/db-local.sh first)
 DATABASE_URL=postgres://… scripts/smoke.sh <psql args>   # browser smoke test of every screen + a full booking flow
 npm run build                              # type-check + production build

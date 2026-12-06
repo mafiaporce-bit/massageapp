@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Boxes, CalendarCheck, CalendarOff, DoorOpen, PackageOpen, Plus, UserCheck, Users } from 'lucide-react'
+import { AlertTriangle, Boxes, CalendarCheck, CalendarOff, Coins, DoorOpen, PackageOpen, Plus, ReceiptText, UserCheck, Users } from 'lucide-react'
 import { api } from '../lib/api'
 import { isManager, useAuth } from '../lib/auth'
 import { useInterval, useLoad, useNow, useRealtime } from '../lib/hooks'
-import { addDays, dayRange, duration, prettyDate, todayIn } from '../lib/format'
+import { addDays, dayRange, duration, money, prettyDate, todayIn } from '../lib/format'
 import { daysToExpiry, roomState, stockLevel } from '../lib/derive'
 import { THERAPIST_STATUS } from '../lib/constants'
 import type { Appt } from '../lib/types'
@@ -13,7 +13,7 @@ import { AppointmentModal, ApptRow } from '../components/AppointmentModal'
 import { BookingModal } from '../components/BookingModal'
 
 export default function Dashboard() {
-  const { branch, profile, settings } = useAuth()
+  const { branch, profile, settings, currency } = useAuth()
   const nav = useNavigate()
   const now = useNow(30_000)
   const tz = branch?.timezone ?? 'Asia/Dubai'
@@ -25,7 +25,7 @@ export default function Dashboard() {
   const data = useLoad(async () => {
     const [from, to] = dayRange(today, tz)
     const [, to30] = dayRange(today, tz, 30)
-    const [appts, ahead, board, rooms, stock, leave, requests] = await Promise.all([
+    const [appts, ahead, board, rooms, stock, leave, requests, cash, unbilled] = await Promise.all([
       api.appointments(from, to, { branchId: branch!.id }),
       api.appointments(to, to30, { branchId: branch!.id }),
       api.board(branch!.id),
@@ -33,10 +33,12 @@ export default function Dashboard() {
       api.stock(branch!.id),
       mgr ? api.leaveRequests(branch!.id, today, null) : Promise.resolve([]),
       mgr ? api.stockRequests(branch!.id) : Promise.resolve([]),
+      api.cashSummary(branch!.id, today).catch(() => null),
+      api.unbilled(branch!.id, today).catch(() => []),
     ])
-    return { appts, ahead, board, rooms, stock, leave, requests }
+    return { appts, ahead, board, rooms, stock, leave, requests, cash, unbilled }
   }, [branch?.id, today])
-  useRealtime(['appointments', 'attendance', 'rooms', 'inventory_stock', 'leave_requests', 'stock_requests'], () => void data.reload(true))
+  useRealtime(['appointments', 'attendance', 'rooms', 'inventory_stock', 'leave_requests', 'stock_requests', 'invoices'], () => void data.reload(true))
   useInterval(() => void data.reload(true), 60_000)
 
   const d = data.data
@@ -84,6 +86,10 @@ export default function Dashboard() {
             )}
 
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="Sales today" value={money(d!.cash?.sales ?? 0, currency)} icon={<Coins className="h-4 w-4" />} onClick={() => nav(mgr ? '/revenue?p=today' : '/billing')}
+                hint={`${d!.cash?.invoices_paid ?? 0} paid · tips ${money(d!.cash?.tips ?? 0, currency)}`} />
+              <Stat label="Ready to bill" value={d!.unbilled.length} color={d!.unbilled.length ? '--warn' : undefined} icon={<ReceiptText className="h-4 w-4" />}
+                onClick={() => nav('/billing')} hint={`${d!.cash?.open_invoices ?? 0} open invoice${d!.cash?.open_invoices === 1 ? '' : 's'}`} />
               <Stat label="Appointments today" value={m.total} icon={<CalendarCheck className="h-4 w-4" />} onClick={() => nav(`/appointments?view=day&date=${today}`)}
                 hint={`${m.completed} completed · ${m.inProgress} in session`} />
               <Stat label="Cancelled / no-show" value={`${m.cancelled} / ${m.noShow}`} onClick={() => nav(`/appointments?view=day&date=${today}`)} hint="today" />

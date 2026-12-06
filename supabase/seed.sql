@@ -357,6 +357,81 @@ begin
   perform public._demo_finalize();
 
   -- ------------------------------------------------------------------
+  -- Billing set-up: retail prices, memberships, packages, promo codes,
+  -- commission tiers and therapist pay. Then bill the finished bookings.
+  -- ------------------------------------------------------------------
+  update public.inventory_items i set sale_price = v.p from (values
+    ('RTL-LAV', 75), ('RTL-SCRB', 89), ('RTL-SALT', 65), ('RTL-CNDL', 70), ('RTL-GIFT', 220), ('RTL-OIL', 95)) v(sku, p)
+  where i.sku = v.sku;
+
+  insert into public.membership_plans(name, description, price, duration_days, service_discount_percent, product_discount_percent, is_demo) values
+    ('Silver',   'One month of 10% off every treatment.',                   99,   30, 10, 5,  true),
+    ('Gold',     'A full year of 15% off treatments and 10% off products.', 999,  365, 15, 10, true),
+    ('Platinum', 'A full year of 20% off treatments and 15% off products.', 1899, 365, 20, 15, true);
+
+  insert into public.packages(name, description, service_id, sessions, price, valid_days, is_demo)
+  select v.name, v.descr, s.id, v.n, v.price, v.days, true
+  from (values
+    ('Swedish 60 · 5 sessions',      'Five 60-minute Swedish massages. Save 150.',  'Swedish Massage · 60 min',      5,  1100, 180),
+    ('Deep Tissue 60 · 10 sessions', 'Ten 60-minute deep tissue massages. Save 450.', 'Deep Tissue Massage · 60 min', 10, 2550, 365),
+    ('Thai 60 · 5 sessions',         'Five 60-minute Thai massages. Save 150.',     'Thai Massage · 60 min',          5,  1250, 180),
+    ('Reflexology 30 · 6 sessions',  'Six 30-minute foot reflexology sessions. Save 120.', 'Foot Reflexology · 30 min', 6,  600, 120)
+  ) v(name, descr, svc, n, price, days)
+  join public.services s on s.name = v.svc;
+
+  insert into public.promo_codes(code, description, kind, value, min_spend, valid_from, valid_to, max_uses, used_count, is_demo) values
+    ('WELCOME15', '15% off a first visit',            'percent', 15, 0,   v_today - 60, v_today + 300, null, 0, true),
+    ('SPA50',     '50 off when you spend 300 or more', 'fixed',   50, 300, v_today - 30, v_today + 60,  200,  0, true),
+    ('SUMMER20',  'Summer offer (ended)',              'percent', 20, 0,   v_today - 160, v_today - 70, null, 0, true);
+
+  insert into public.commission_tiers(min_revenue, bonus_percent) values (15000, 2), (22000, 3), (30000, 5);
+
+  insert into public.therapist_pay(therapist_id, base_salary, commission_percent)
+  select t.id, 3000 + (row_number() over (order by t.employee_code) % 4) * 250, null
+  from public.therapists t where t.is_demo;
+
+  -- a few members, packages and gift vouchers (Layla, the demo customer login, has some of each)
+  insert into public.customer_memberships(customer_id, plan_id, starts_on, ends_on, is_demo)
+  select c.id, mp.id, v_today - 60, v_today - 60 + mp.duration_days - 1, true
+  from public.customers c join public.membership_plans mp on mp.name = 'Gold'
+  where c.is_demo and (c.profile_id is not null or abs(hashtext(c.id::text)) % 9 = 0);
+
+  insert into public.customer_packages(customer_id, package_id, service_id, sessions_total, sessions_used, price, expires_on, is_demo, created_at)
+  select c.id, p.id, p.service_id, p.sessions, least(p.sessions - 1, 1 + abs(hashtext(c.id::text || p.id::text)) % 3), p.price,
+         v_today + p.valid_days - 40, true, now() - interval '40 days'
+  from public.customers c
+  join public.packages p on p.name = case when c.profile_id is not null then 'Swedish 60 · 5 sessions'
+                                          else (array['Swedish 60 · 5 sessions','Deep Tissue 60 · 10 sessions','Thai 60 · 5 sessions',
+                                                      'Reflexology 30 · 6 sessions'])[1 + abs(hashtext(c.id::text)) % 4] end
+  where c.is_demo and (c.profile_id is not null or abs(hashtext(c.id::text)) % 7 = 1);
+
+  insert into public.vouchers(code, initial_value, balance, recipient_name, purchaser_customer_id, branch_id, expires_on, note, is_demo, created_at)
+  select 'GV-DEMO-' || lpad(g::text, 4, '0'), (array[250, 500, 300, 1000, 400, 200])[g], (array[250, 120, 300, 1000, 0, 200])[g],
+         (array['Sara','Mum','Hamad','Team gift','Noor','Emily'])[g],
+         (select id from public.customers where is_demo order by full_name offset g * 7 limit 1),
+         v_branch[(g - 1) % 3 + 1], v_today + 365 - g * 40, null, true, now() - interval '1 day' * g * 20
+  from generate_series(1, 6) g;
+  update public.vouchers set purchaser_customer_id = (select id from public.customers where profile_id is not null and is_demo limit 1)
+  where code = 'GV-DEMO-0002';
+
+  update public.customers set loyalty_points = 640 where is_demo and profile_id is not null;
+  perform public._demo_bill();
+
+  -- last month's statements are locked, this month's are drafts
+  for r in select t.id, t.branch_id from public.therapists t where t.is_demo loop
+    for d in select unnest(array[(date_trunc('month', v_today) - interval '1 month')::date, date_trunc('month', v_today)::date]) loop
+      insert into public.commission_statements(therapist_id, branch_id, month, sessions, minutes, service_revenue, service_commission,
+             product_commission, tier_percent, tier_bonus, refund_deduction, tips, base_salary, total, status, locked_at)
+      select r.id, r.branch_id, d, (j->>'sessions')::int, (j->>'minutes')::int, (j->>'service_revenue')::numeric,
+             (j->>'service_commission')::numeric, (j->>'product_commission')::numeric, (j->>'tier_percent')::numeric,
+             (j->>'tier_bonus')::numeric, (j->>'refund_deduction')::numeric, (j->>'tips')::numeric, (j->>'base_salary')::numeric,
+             (j->>'total')::numeric, case when d < date_trunc('month', v_today) then 'locked' else 'draft' end,
+             case when d < date_trunc('month', v_today) then now() - interval '2 days' end
+      from (select public._therapist_month(r.id, d) j) x;
+    end loop;
+  end loop;
+
+  -- ------------------------------------------------------------------
   -- Stock requests and a few notifications to start with
   -- ------------------------------------------------------------------
   insert into public.stock_requests(branch_id, requested_by, kind, item_id, quantity, note, status, decided_by, decided_at, is_demo, created_at) values

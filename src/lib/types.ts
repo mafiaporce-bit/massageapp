@@ -75,7 +75,7 @@ export interface LeaveImpact {
 }
 export interface InventoryItem {
   id: string; sku: string; barcode: string | null; name: string; category: string; unit: string
-  is_reusable: boolean; supplier_id: string | null; cost_per_unit: number; photo_url: string | null; is_active: boolean
+  is_reusable: boolean; supplier_id: string | null; cost_per_unit: number; sale_price: number | null; photo_url: string | null; is_active: boolean
 }
 export interface StockRow {
   id: string; item_id: string; branch_id: string; quantity: number; min_level: number; max_level: number | null
@@ -94,3 +94,118 @@ export interface StockRequest {
 export interface Notification { id: string; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }
 export interface AuditLog { id: number; actor_id: string | null; branch_id: string | null; action: string; entity: string; entity_id: string | null; details: Record<string, unknown>; created_at: string }
 export interface Attendance { id: string; profile_id: string; work_date: string; check_in_at: string | null; check_out_at: string | null; late_minutes: number; break_started_at: string | null; break_minutes: number }
+
+// ---------- Part 2A: billing, offers, commission, revenue ----------
+export type InvoiceStatus = 'open' | 'paid' | 'void' | 'refunded'
+export type LineKind = 'service' | 'product' | 'package' | 'membership' | 'voucher' | 'tip'
+export type PayMethod = 'cash' | 'card' | 'transfer' | 'voucher' | 'points'
+export interface Invoice {
+  id: string; branch_id: string; invoice_no: string; customer_id: string | null; status: InvoiceStatus
+  subtotal: number; discount_kind: 'percent' | 'fixed' | null; discount_value: number | null; discount_reason: string | null
+  promo_code_id: string | null; discount_total: number; tax_total: number; tip_total: number; total: number
+  paid_total: number; refunded_total: number; points_earned: number; notes: string | null
+  created_at: string; closed_at: string | null; voided_at: string | null; void_reason: string | null
+  branch_name: string; branch_address: string | null; branch_phone: string | null; timezone: string
+  balance: number; promo_code: string | null; created_by_name: string | null
+}
+export interface InvoiceLine {
+  id: string; invoice_id: string; kind: LineKind; appointment_id: string | null; service_id: string | null; item_id: string | null
+  therapist_id: string | null; therapist_name: string | null; description: string; qty: number; unit_price: number
+  line_discount: number; discount_note: string | null; customer_package_id: string | null
+  line_total: number; net: number; tax: number; commission_amount: number; recipient_name: string | null
+}
+export interface Payment {
+  id: string; kind: 'payment' | 'refund'; method: PayMethod; amount: number; reference: string | null
+  points: number | null; created_at: string; by: string | null; voucher_code: string | null
+}
+export interface InvoiceDetail {
+  invoice: Invoice
+  customer: null | {
+    id: string; full_name: string; phone: string | null; email: string | null; loyalty_points: number
+    membership: null | { name: string; ends_on: string; service_discount_percent: number; product_discount_percent: number }
+    packages: { id: string; name: string; service_id: string; left: number; expires_on: string }[]
+  }
+  lines: InvoiceLine[]; payments: Payment[]
+  vouchers: { code: string; value: number; recipient: string | null; expires_on: string }[]
+  settings: { tax_rate: number; tax_inclusive: boolean; point_value: number; max_staff_discount_percent: number }
+}
+export interface InvoiceRow {
+  id: string; invoice_no: string; branch_id: string; branch_name: string; timezone: string; customer_id: string | null
+  customer_name: string; status: InvoiceStatus; total: number; paid_total: number; balance: number; refunded_total: number
+  items: string | null; created_at: string; closed_at: string | null
+}
+export interface Unbilled {
+  id: string; customer_id: string; customer_name: string; service_name: string; therapist_name: string
+  starts_at: string; status: string; price: number; group_id: string | null
+}
+export interface CashSummary {
+  date: string; methods: { method: PayMethod; received: number; refunded: number; net: number; count: number }[]
+  invoices_paid: number; sales: number; tips: number; open_invoices: number; cash_net: number
+  opening_float: number; expected_cash: number
+  count: null | { opening_float: number; expected: number; counted: number; difference: number; note: string | null; by: string | null; created_at: string }
+}
+export interface MembershipPlan {
+  id: string; name: string; description: string | null; price: number; duration_days: number
+  service_discount_percent: number; product_discount_percent: number; is_active: boolean
+}
+export interface PackageDef {
+  id: string; name: string; description: string | null; service_id: string; sessions: number; price: number
+  valid_days: number; is_active: boolean
+}
+export interface PromoCode {
+  id: string; code: string; description: string | null; kind: 'percent' | 'fixed'; value: number; min_spend: number
+  valid_from: string | null; valid_to: string | null; max_uses: number | null; used_count: number; is_active: boolean
+}
+export interface Voucher {
+  id: string; code: string; initial_value: number; balance: number; recipient_name: string | null
+  purchaser_customer_id: string | null; expires_on: string; status: 'active' | 'void'; note: string | null; created_at: string
+}
+export interface Wallet {
+  customer_id: string; full_name: string; points: number; point_value: number; earn_per: number
+  memberships: { id: string; name: string; starts_on: string; ends_on: string; status: string; service_discount_percent: number; product_discount_percent: number }[]
+  packages: { id: string; name: string; service_name: string; sessions_total: number; sessions_used: number; expires_on: string; status: string }[]
+  vouchers: { id: string; code: string; initial_value: number; balance: number; recipient_name: string | null; expires_on: string; status: string }[]
+  points_history: { points: number; reason: string; created_at: string }[]
+  invoices: { id: string; invoice_no: string; status: InvoiceStatus; total: number; paid_total: number; created_at: string; closed_at: string | null; branch_name: string }[]
+}
+export interface CommissionTier { id: string; min_revenue: number; bonus_percent: number }
+export interface TherapistPay { therapist_id: string; base_salary: number; commission_percent: number | null }
+export interface MonthFigures {
+  therapist_id: string; display_name: string; month: string; sessions: number; minutes: number
+  service_revenue: number; service_commission: number; product_commission: number; tier_percent: number; tier_bonus: number
+  refund_deduction: number; tips: number; base_salary: number; total: number
+  next_tier: null | { min_revenue: number; bonus_percent: number }
+}
+export interface Statement extends Omit<MonthFigures, 'next_tier'> {
+  id: string; employee_code: string; adjustment: number; adjustment_note: string | null
+  status: 'draft' | 'locked'; built_at: string; locked_at: string | null; locked_by_name: string | null
+}
+export interface Earnings {
+  month: string; live: MonthFigures
+  statement: null | (Statement & { adjustment: number })
+  statements: { month: string; total: number; status: string; sessions: number }[]
+  tiers: { min_revenue: number; bonus_percent: number }[]
+  lines: { kind: LineKind; description: string; closed_at: string; customer_name: string | null; commission_base: number; commission_amount: number; tip: number }[]
+}
+export interface RevenueTotals {
+  gross: number; discounts: number; sales: number; tax: number; tips: number; refunds: number; collected: number
+  revenue: number; commission: number; supplies_cost: number; product_cost: number; profit: number
+  invoices: number; avg_ticket: number; sessions: number
+}
+export interface RevenueOverview {
+  from: string; to: string; branch_id: string | null; bucket: 'day' | 'month'
+  totals: RevenueTotals; previous: RevenueTotals
+  series: { d: string; sales: number; sessions: number }[]
+  by_branch: { id: string; name: string; sales: number; invoices: number; sessions: number }[]
+  by_kind: { kind: LineKind; sales: number; count: number }[]
+  by_service: { name: string; sales: number; n: number }[]
+  by_therapist: { id: string; name: string; sales: number; services: number; commission: number; tips: number }[]
+  by_method: { method: PayMethod; amount: number }[]
+  by_source: { source: string; count: number }[]
+  appointments: { completed: number; cancelled: number; no_show: number; upcoming: number }
+}
+export type ColType = 'text' | 'money' | 'number' | 'date' | 'datetime' | 'percent'
+export interface Report {
+  title: string; columns: { key: string; label: string; type: ColType }[]; rows: Record<string, any>[]
+  from: string; to: string; branch: string | null
+}
