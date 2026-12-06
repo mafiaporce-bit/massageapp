@@ -1,0 +1,229 @@
+// Every call the screens make to the database, in one place.
+// Reads of simple tables go straight to the table (filtered by the database's
+// row rules); anything that changes bookings, stock, leave or people goes
+// through a database function that checks every rule.
+import { supabase } from './supabase'
+import type {
+  Appt, AuditLog, BoardRow, Branch, Customer, InventoryItem, LeaveBalance, LeaveImpact, LeaveRequest, LeaveType,
+  Notification, Recommendation, Room, Schedule, Service, StockRequest, StockRow, StockTx, Therapist, Profile, Attendance,
+} from './types'
+
+function friendly(e: { message?: string; code?: string } | null): string {
+  const m = e?.message ?? 'Something went wrong'
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No connection. Check your internet and try again.'
+  if (/JWT expired|invalid JWT/i.test(m)) return 'Your session has expired. Please sign in again.'
+  if (/permission denied|row-level security/i.test(m)) return 'You are not allowed to do that.'
+  if (/duplicate key/i.test(m)) return 'That already exists.'
+  return m
+}
+
+async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args)
+  if (error) throw new Error(friendly(error))
+  return data as T
+}
+async function q<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
+  const { data, error } = await p
+  if (error) throw new Error(friendly(error))
+  return data as T
+}
+const num = <T extends Record<string, any>>(row: T, keys: string[]): T => {
+  const o: Record<string, any> = { ...row }
+  for (const k of keys) if (o[k] != null) o[k] = Number(o[k])
+  return o as T
+}
+
+// ---------- reference data ----------
+export const api = {
+  branches: () => q<Branch[]>(supabase.from('branches').select('*').order('name')),
+  settings: async () => {
+    const rows = await q<{ key: string; value: unknown }[]>(supabase.from('settings').select('key,value'))
+    return Object.fromEntries(rows.map((r) => [r.key, r.value])) as Record<string, any>
+  },
+  setSetting: (key: string, value: unknown) => rpc<void>('set_setting', { p_key: key, p_value: value }),
+  demoTouch: () => rpc<number>('demo_touch'),
+
+  services: async (includeInactive = false) => {
+    let s = supabase.from('services').select('*').order('category').order('name')
+    if (!includeInactive) s = s.eq('is_active', true)
+    return (await q<Service[]>(s)).map((r) => num(r, ['price', 'commission_value']))
+  },
+  saveService: (id: string | null, row: Partial<Service>) =>
+    id ? q<Service>(supabase.from('services').update(row).eq('id', id).select().single())
+       : q<Service>(supabase.from('services').insert(row).select().single()),
+  serviceSupplies: (serviceId: string) =>
+    q<{ service_id: string; item_id: string; quantity: number; item: { name: string; unit: string; is_reusable: boolean } }[]>(
+      supabase.from('service_supplies').select('service_id,item_id,quantity,item:inventory_items(name,unit,is_reusable)').eq('service_id', serviceId)),
+  setServiceSupply: (serviceId: string, itemId: string, quantity: number) =>
+    q(supabase.from('service_supplies').upsert({ service_id: serviceId, item_id: itemId, quantity })),
+  removeServiceSupply: (serviceId: string, itemId: string) =>
+    q(supabase.from('service_supplies').delete().eq('service_id', serviceId).eq('item_id', itemId)),
+
+  therapists: (branchId?: string | null, includeInactive = false) => {
+    let s = supabase.from('therapists').select('*').order('display_name')
+    if (branchId) s = s.eq('branch_id', branchId)
+    if (!includeInactive) s = s.eq('is_active', true)
+    return q<Therapist[]>(s)
+  },
+  saveTherapist: (id: string, row: Partial<Therapist>) => q(supabase.from('therapists').update(row).eq('id', id)),
+  schedules: (therapistIds: string[]) =>
+    therapistIds.length ? q<Schedule[]>(supabase.from('therapist_schedules').select('*').in('therapist_id', therapistIds)) : Promise.resolve([]),
+  saveSchedule: async (therapistId: string, days: (Omit<Schedule, 'id' | 'therapist_id'> | null)[]) => {
+    // days[0..6]; null = day off
+    for (let wd = 0; wd < 7; wd++) {
+      const d = days[wd]
+      if (!d) await q(supabase.from('therapist_schedules').delete().eq('therapist_id', therapistId).eq('weekday', wd))
+      else await q(supabase.from('therapist_schedules').upsert({ ...d, therapist_id: therapistId, weekday: wd }, { onConflict: 'therapist_id,weekday' }))
+    }
+  },
+
+  rooms: (branchId?: string | null) => {
+    let s = supabase.from('rooms').select('*').eq('is_active', true).order('name')
+    if (branchId) s = s.eq('branch_id', branchId)
+    return q<Room[]>(s)
+  },
+  saveRoom: (id: string | null, row: Partial<Room>) =>
+    id ? q(supabase.from('rooms').update(row).eq('id', id)) : q(supabase.from('rooms').insert(row)),
+  setRoomStatus: (id: string, status: string) => rpc<{ upcoming: number }>('set_room_status', { p_room_id: id, p_status: status }),
+
+  // ---------- people ----------
+  staff: (branchId?: string | null) => {
+    let s = supabase.from('profiles').select('*').neq('role', 'customer').order('full_name')
+    if (branchId) s = s.or(`branch_id.eq.${branchId},role.eq.owner`)
+    return q<Profile[]>(s)
+  },
+  findProfile: (email: string) => rpc<Pick<Profile, 'id' | 'full_name' | 'email' | 'role' | 'branch_id'>[]>('admin_find_profile', { p_email: email }),
+  setRole: (profileId: string, role: string, branchId: string | null) =>
+    rpc<void>('admin_set_role', { p_profile_id: profileId, p_role: role, p_branch_id: branchId }),
+  setActive: (profileId: string, active: boolean) => rpc<void>('admin_set_active', { p_profile_id: profileId, p_active: active }),
+  updateMyProfile: (fullName: string, phone: string | null, bio: string | null) =>
+    rpc<void>('update_my_profile', { p_full_name: fullName, p_phone: phone, p_bio: bio }),
+
+  customers: (search: string, limit = 50) => {
+    let s = supabase.from('customers').select('*').order('full_name').limit(limit)
+    const t = search.trim().replace(/[,()%]/g, ' ')
+    if (t) s = s.or(`full_name.ilike.%${t}%,phone.ilike.%${t}%,email.ilike.%${t}%`)
+    return q<Customer[]>(s)
+  },
+  customer: (id: string) => q<Customer>(supabase.from('customers').select('*').eq('id', id).single()),
+  saveCustomer: (id: string | null, row: Partial<Customer>) =>
+    id ? q<Customer>(supabase.from('customers').update(row).eq('id', id).select().single())
+       : q<Customer>(supabase.from('customers').insert(row).select().single()),
+
+  // ---------- appointments ----------
+  appointments: async (from: string, to: string, f: { branchId?: string | null; therapistId?: string | null; customerId?: string | null } = {}) =>
+    (await rpc<Appt[]>('list_appointments', {
+      p_from: from, p_to: to, p_branch_id: f.branchId ?? null, p_therapist_id: f.therapistId ?? null, p_customer_id: f.customerId ?? null,
+    })).map((r) => num(r, ['price'])),
+  slots: (branchId: string, serviceId: string, date: string, therapistId?: string | null, exclude: string[] = []) =>
+    rpc<{ slot: string; free_therapists: number }[]>('available_slots', {
+      p_branch_id: branchId, p_service_id: serviceId, p_date: date, p_therapist_id: therapistId ?? null, p_exclude: exclude,
+    }),
+  recommend: (branchId: string, serviceId: string, startsAt: string, customerId?: string | null, exclude: string[] = []) =>
+    rpc<Recommendation[]>('recommend_therapists', {
+      p_branch_id: branchId, p_service_id: serviceId, p_starts_at: startsAt, p_customer_id: customerId ?? null, p_exclude: exclude,
+    }),
+  book: (a: {
+    branchId: string; customerId: string | null; serviceId: string; startsAt: string; therapistId?: string | null
+    roomId?: string | null; source?: string; notes?: string | null; secondTherapistId?: string | null; recurrenceId?: string | null
+  }) =>
+    rpc<{ id: string; therapist_name: string; starts_at: string; warnings: string[] }>('book_appointment', {
+      p_branch_id: a.branchId, p_customer_id: a.customerId, p_service_id: a.serviceId, p_starts_at: a.startsAt,
+      p_therapist_id: a.therapistId ?? null, p_room_id: a.roomId ?? null, p_source: a.source ?? 'reception',
+      p_notes: a.notes ?? null, p_second_therapist_id: a.secondTherapistId ?? null, p_recurrence_id: a.recurrenceId ?? null,
+    }),
+  reschedule: (id: string, startsAt: string, therapistId?: string | null, roomId?: string | null) =>
+    rpc<unknown>('reschedule_appointment', { p_id: id, p_starts_at: startsAt, p_therapist_id: therapistId ?? null, p_room_id: roomId ?? null }),
+  cancel: (id: string, reason: string | null) => rpc<{ cancelled: number }>('cancel_appointment', { p_id: id, p_reason: reason }),
+  checkIn: (id: string) => rpc<void>('appointment_check_in', { p_id: id }),
+  noShow: (id: string) => rpc<void>('mark_no_show', { p_id: id }),
+  startSession: (id: string) => rpc<void>('start_session', { p_id: id }),
+  completeSession: (id: string) =>
+    rpc<{ actual_minutes: number; supplies: { item: string; quantity: number; unit: string; left: number }[] }>('complete_session', { p_id: id }),
+
+  // ---------- live status & attendance ----------
+  board: (branchId?: string | null) => rpc<BoardRow[]>('therapist_status_board', { p_branch_id: branchId ?? null }),
+  myStats: () => rpc<{ today: number; week: number; month: number; year: number; minutes_today: number; minutes_month: number; minutes_year: number }>('my_therapist_stats'),
+  myAttendance: (profileId: string, date: string) =>
+    q<Attendance | null>(supabase.from('attendance').select('*').eq('profile_id', profileId).eq('work_date', date).maybeSingle()),
+  attendanceIn: () => rpc<{ late_minutes: number }>('attendance_check_in'),
+  attendanceOut: () => rpc<void>('attendance_check_out'),
+  toggleBreak: () => rpc<boolean>('attendance_toggle_break'),
+
+  // ---------- leave ----------
+  leaveTypes: () => q<LeaveType[]>(supabase.from('leave_types').select('*').order('name')),
+  saveLeaveType: (id: string | null, row: Partial<LeaveType>) =>
+    id ? q(supabase.from('leave_types').update(row).eq('id', id)) : q(supabase.from('leave_types').insert(row)),
+  myBalances: async () => (await rpc<LeaveBalance[]>('my_leave_balances')).map((r) => num(r, ['entitled', 'used', 'pending', 'remaining'])),
+  leaveRequests: async (branchId?: string | null, from?: string | null, to?: string | null) =>
+    (await rpc<LeaveRequest[]>('list_leave_requests', { p_branch_id: branchId ?? null, p_from: from ?? null, p_to: to ?? null }))
+      .map((r) => num(r, ['days'])),
+  requestLeave: (typeId: string, start: string, end: string, reason: string, documentPath: string | null) =>
+    rpc<string>('request_leave', { p_leave_type_id: typeId, p_start_date: start, p_end_date: end, p_reason: reason, p_document_path: documentPath }),
+  cancelLeave: (id: string) => rpc<void>('cancel_leave_request', { p_id: id }),
+  leaveImpact: (id: string) => rpc<LeaveImpact>('leave_impact', { p_id: id }),
+  decideLeave: (id: string, approve: boolean, note: string | null) =>
+    rpc<{ status: string; conflicts: number }>('decide_leave', { p_id: id, p_approve: approve, p_note: note }),
+  balances: (branchId?: string | null) => {
+    let s = supabase.from('leave_balances')
+      .select('id,profile_id,year,entitled,used,leave_type:leave_types(name,code),profile:profiles!inner(full_name,role,branch_id)')
+      .eq('year', new Date().getFullYear())
+    if (branchId) s = s.eq('profile.branch_id', branchId)
+    return q<{ id: string; profile_id: string; year: number; entitled: number; used: number; leave_type: { name: string; code: string }; profile: { full_name: string; role: string; branch_id: string } }[]>(s)
+  },
+  setEntitled: (balanceId: string, entitled: number) => q(supabase.from('leave_balances').update({ entitled }).eq('id', balanceId)),
+  uploadLeaveDoc: async (userId: string, file: File) => {
+    const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
+    const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
+    const { error } = await supabase.storage.from('leave-docs').upload(path, file, { contentType: file.type, upsert: false })
+    if (error) throw new Error(friendly(error))
+    return path
+  },
+  leaveDocUrl: async (path: string) => {
+    const { data, error } = await supabase.storage.from('leave-docs').createSignedUrl(path, 300)
+    if (error) throw new Error(friendly(error))
+    return data.signedUrl
+  },
+
+  // ---------- inventory ----------
+  stock: async (branchId: string) =>
+    (await q<StockRow[]>(supabase.from('inventory_stock').select('*,item:inventory_items!inner(*)').eq('branch_id', branchId)))
+      .map((r) => ({ ...num(r, ['quantity', 'min_level', 'max_level']), item: num(r.item, ['cost_per_unit']) }))
+      .sort((a, b) => a.item.category.localeCompare(b.item.category) || a.item.name.localeCompare(b.item.name)),
+  items: async () => (await q<InventoryItem[]>(supabase.from('inventory_items').select('*').eq('is_active', true).order('name'))),
+  saveItem: (id: string | null, row: Partial<InventoryItem>) =>
+    id ? q<InventoryItem>(supabase.from('inventory_items').update(row).eq('id', id).select().single())
+       : q<InventoryItem>(supabase.from('inventory_items').insert(row).select().single()),
+  saveStockMeta: (stockId: string, row: Partial<StockRow>) => q(supabase.from('inventory_stock').update(row).eq('id', stockId)),
+  moveStock: (itemId: string, branchId: string, type: string, quantity: number, reason: string | null, batch?: string | null, expiry?: string | null) =>
+    rpc<{ quantity: number; change: number }>('inventory_move', {
+      p_item_id: itemId, p_branch_id: branchId, p_type: type, p_quantity: quantity, p_reason: reason,
+      p_batch_no: batch ?? null, p_expiry_date: expiry ?? null,
+    }),
+  transferStock: (itemId: string, from: string, to: string, quantity: number, reason: string | null) =>
+    rpc<void>('inventory_transfer', { p_item_id: itemId, p_from_branch: from, p_to_branch: to, p_quantity: quantity, p_reason: reason }),
+  stockTx: async (branchId: string, itemId?: string | null, limit = 60) => {
+    let s = supabase.from('inventory_transactions').select('*,item:inventory_items(name,unit)').eq('branch_id', branchId)
+      .order('created_at', { ascending: false }).limit(limit)
+    if (itemId) s = s.eq('item_id', itemId)
+    return (await q<StockTx[]>(s)).map((r) => num(r, ['quantity', 'balance_after']))
+  },
+  stockRequests: async (branchId?: string | null) =>
+    (await rpc<StockRequest[]>('list_stock_requests', { p_branch_id: branchId ?? null })).map((r) => num(r, ['quantity', 'in_stock'])),
+  submitStockRequest: (kind: string, itemId: string | null, quantity: number | null, note: string | null) =>
+    rpc<string>('submit_stock_request', { p_kind: kind, p_item_id: itemId, p_quantity: quantity, p_note: note }),
+  decideStockRequest: (id: string, approve: boolean, note: string | null) =>
+    rpc<void>('decide_stock_request', { p_id: id, p_approve: approve, p_note: note }),
+
+  // ---------- notifications & audit ----------
+  notifications: (limit = 60) =>
+    q<Notification[]>(supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(limit)),
+  unreadCount: async () => {
+    const { count, error } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null)
+    if (error) throw new Error(friendly(error))
+    return count ?? 0
+  },
+  markRead: (id: string) => q(supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)),
+  markAllRead: () => q(supabase.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null)),
+  audit: (limit = 150) => q<AuditLog[]>(supabase.from('audit_logs').select('*').order('id', { ascending: false }).limit(limit)),
+}

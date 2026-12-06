@@ -1,0 +1,104 @@
+# CLAUDE.md — Spa Manager (map of this app)
+
+Read this first before changing anything. Keep it under 150 lines and update it after big changes.
+
+## What it is
+Massage spa management system: bookings, live therapist/room status, leave, inventory, 5 account types
+(owner, manager, receptionist, therapist, customer), multi-branch. Built by Jim (JPSums) to sell to spas.
+
+- **Stack:** React 18 + TypeScript + Tailwind 3 + Vite 5 (PWA) · Supabase (Postgres, Auth, Realtime, Storage)
+- **Hosting:** Netlify (`netlify.toml`). **Database:** Supabase project `spa-manager` (not created yet — see README "Install").
+- **GitHub repo:** `mafiaporce-bit/massageapp` (keep it private).
+- **Status:** Part 1 done. Part 2 (money, reports, dashboards, AI assistant…) is listed in `FEATURES.md`.
+
+## The one big rule
+**All business rules live in the database, not in the screens.** The browser only has the public key.
+Anything that changes bookings, stock, leave, attendance, roles or settings goes through a SQL function
+that checks who is asking and every rule, then writes a notification and an audit line. Tables are
+protected by Row Level Security. Never "fix" a rule only in React.
+
+## Database map (`supabase/`)
+| File | What is in it |
+|---|---|
+| `migrations/0001_schema.sql` | All tables. `appointments` has the two **exclusion constraints** that make double booking impossible. |
+| `migrations/0002_security.sql` | `app_role()`, `app_branch()`, `can_work_branch()`, `can_manage_branch()`, new-user trigger, RLS policies, table grants. |
+| `migrations/0003_booking.sql` | `_therapist_issue` / `_room_issue` / `_time_issue` (rule checks), `recommend_therapists`, `available_slots`, `book_appointment`, `reschedule_appointment`, `cancel_appointment`, `appointment_check_in`, `mark_no_show`, `start_session`, `complete_session` (stock deduction), `list_appointments`, `_stock_change`. |
+| `migrations/0004_operations.sql` | Attendance, leave (`request_leave`, `leave_impact`, `decide_leave`), inventory (`inventory_move`, `inventory_transfer`, stock requests), `set_room_status`, `therapist_status_board`, `my_therapist_stats`, `set_setting`, `admin_set_role`. |
+| `migrations/0005_demo_tools.sql` | `_demo_generate_day`, `_demo_finalize`, `demo_touch` (demo only). |
+| `migrations/0006_realtime_storage.sql` | Realtime tables, private `leave-docs` bucket. |
+| `migrations/0007_function_grants.sql` | Function permissions. **Re-run after adding any function.** |
+| `seed.sql` | Fictional demo data (rows have `is_demo = true`). |
+
+Naming: functions starting with `_` are internal (not callable from the app). Errors for people are raised
+with `_fail('plain sentence')` and shown as-is in a toast. Times are `timestamptz`; "local day" always uses
+the branch time zone (`branches.timezone`, default Asia/Dubai).
+
+Main tables: `branches, profiles, therapists, therapist_schedules, customers, rooms, services,
+service_supplies, appointments, attendance, leave_types, leave_balances, leave_requests, suppliers,
+inventory_items (catalogue), inventory_stock (per branch), inventory_transactions, stock_requests,
+notifications, audit_logs, settings`.
+
+## App map (`src/`)
+| Where | What |
+|---|---|
+| `main.tsx`, `App.tsx` | Start-up, routes per role (pages are lazy-loaded). |
+| `lib/supabase.ts` | Client + demo-mode flags from `.env`. |
+| `lib/auth.tsx` | `AuthProvider` / `useAuth()`: session, profile, branch (owner can switch), settings, 60-min idle sign-out. |
+| `lib/api.ts` | **Every** database call (`api.book`, `api.board`, `api.moveStock`…). Add new calls here. |
+| `lib/hooks.ts` | `useLoad` (load + reload), `useRealtime` (refresh on table change), `useNow`, `useInterval`, `useDebounced`. |
+| `lib/format.ts` | Dates/times in the branch time zone, money, countdown. |
+| `lib/derive.ts` | Room live state, stock level, days to expiry. |
+| `lib/constants.ts` | Status colours and labels, specializations, room types, credit line. |
+| `components/ui.tsx` | `Button`, `ActionButton`, `Card`, `Modal` (sheet on phone), `Tabs`, `Field`, `Badge`, `Stat`, `Loadable`, toasts (`useToast`), confirm/ask (`useAsk`), `Credit`. |
+| `components/Layout.tsx` | Sidebar (PC), top bar, bottom nav (phone), `NAV` list per role, theme toggle. |
+| `components/BookingModal.tsx` | Front-desk booking form (customer → service → date → therapist → time). |
+| `components/AppointmentModal.tsx` | One appointment + actions (check in, start, complete, move, cancel) and `ApptRow`. |
+| `components/StockRequestModal.tsx` | Request supplies / report damaged or missing. |
+| `pages/Login.tsx` | Sign in, customer sign-up, demo logins. |
+| `pages/Dashboard.tsx` | Staff home: today's numbers, coming up, workload. |
+| `pages/Appointments.tsx` | Day grid (PC) / list (phone), week, month. |
+| `pages/LiveStatus.tsx` | Therapist cards with status colour and countdown. |
+| `pages/Employees.tsx` | Staff list, skills + weekly hours editor, owner adds staff / changes role. |
+| `pages/Leave.tsx` | Requests + review (impact), needs reassignment, team calendar, balances, leave types. |
+| `pages/Rooms.tsx`, `Inventory.tsx`, `Customers.tsx`, `Services.tsx`, `Notifications.tsx`, `Settings.tsx` | As named. Settings = policies, branches, audit log, demo. |
+| `pages/therapist/*` | `Home` (check in, session countdown), `Schedule`, `Sessions`, `Leaves` (also "My Leave" for staff), `Profile`. |
+| `pages/customer/*` | `Book` (online booking), `Bookings` (cancel / reschedule). |
+
+## Look and layout
+- Colours are CSS variables in `src/index.css` (`:root` = light ivory, `.dark` = black/charcoal, gold accent).
+  Tailwind names: `bg-bg, bg-surface, bg-raised, border-line, text-ink, text-muted, text-gold`. Status colours: `--st-*`.
+- Light/dark: class `dark` on `<html>`, saved in `localStorage['spa-theme']` (set before paint in `index.html`).
+- Phone vs PC: Tailwind breakpoints. `md` (768px) switches bottom nav → sidebar; the day grid shows from `lg`.
+- Fonts: Cormorant Garamond (headings, `font-display`) + Manrope (text). Buttons/inputs are at least 44px tall.
+- Tailwind only keeps classes written out in full. Do not build class names with `${}`.
+
+## Data and storage
+- Everything is in Supabase Postgres. The browser stores only the theme and the owner's chosen branch.
+- Live updates: `useRealtime([...tables], reload)` + a 30–60 s fallback refresh.
+- Leave documents: private bucket `leave-docs`, path `<user id>/<file>`.
+
+## Tests and checks
+- `npm test` — 42 workflow tests on the real migrations + seed in an in-memory Postgres (PGlite). No setup needed.
+- `TEST_DATABASE_URL=… npm test` — also runs the simultaneous-booking race test on a real Postgres.
+- `scripts/smoke.sh` — browser smoke test (every role and screen, PC + phone, plus a full booking → session flow)
+  using `scripts/local-backend.mjs` (a local stand-in for Supabase, development only).
+- `npm run build` — type-check + production build.
+
+## Release steps
+1. `npm test` and `npm run build` must pass. Run `scripts/smoke.sh` after screen changes.
+2. Database change? Add a **new** numbered file in `supabase/migrations/` (never edit an applied one),
+   apply it to Supabase, then re-run `0007_function_grants.sql`.
+3. The service worker is generated by `vite-plugin-pwa` on every build (no manual cache version to bump).
+4. Commit, push to GitHub (private repo). Netlify builds and deploys from the repo.
+5. Update this file and `FEATURES.md` if pages, functions or rules changed.
+
+## Jim's rules
+- Split big changes into Part 1 and Part 2, delivered one after the other.
+- Before each change, suggest the model and effort (FH = Fable High, OH = Opus High, OM = Opus Medium) and wait for his OK.
+- "SPF" means show preview first: show screenshots of the change and wait for his OK before applying it.
+- After each update, write "✅ CPST passed" (checks and smoke test passed); if something failed, say which instead.
+- Plain, simple English. Client-facing text says "I", not "we" (Jim works alone as JPSums).
+- Credit line, one line, JPSums in bold: `Copyright © 2026 Jim Porce Sumicad. All rights reserved. Developed by <b>JPSums</b>`
+  (in code: `CREDIT_TEXT` / `CREDIT_BY` in `lib/constants.ts`, shown by `<Credit />`).
+- Keep the GitHub repo private. Never put secret keys or passwords in the code. Only the public Supabase
+  URL + publishable key go in `.env`; the `service_role` key is never used by this app.

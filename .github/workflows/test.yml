@@ -1,0 +1,27 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: spa }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Type-check and build
+        run: npm run build
+        env: { VITE_SUPABASE_URL: 'https://example.supabase.co', VITE_SUPABASE_ANON_KEY: 'ci' }
+      - name: Prepare the race-test database
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          PGPASSWORD=postgres psql -h localhost -U postgres -d spa -c "alter database spa set search_path = public, extensions"
+          PGPASSWORD=postgres ./scripts/db-local.sh -h localhost -U postgres -d spa
+      - name: Workflow tests + simultaneous-booking race test
+        run: npm test
+        env: { TEST_DATABASE_URL: 'postgres://postgres:postgres@localhost:5432/spa' }

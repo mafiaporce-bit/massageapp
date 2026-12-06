@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react'
+import { Building2, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { useLoad } from '../lib/hooks'
+import { supabase } from '../lib/supabase'
+import { hhmm, titleCase } from '../lib/format'
+import type { Branch } from '../lib/types'
+import { ActionButton, Badge, Button, Card, Field, Loadable, Modal, PageHeader, Tabs } from '../components/ui'
+
+const NUMBERS: { key: string; label: string; hint: string; unit: string }[] = [
+  { key: 'cancellation_hours', label: 'Customer cancellation notice', unit: 'hours', hint: 'Customers can cancel or reschedule online until this long before the start' },
+  { key: 'online_lead_minutes', label: 'Earliest online booking', unit: 'minutes', hint: 'How far ahead an online booking must be' },
+  { key: 'slot_interval_minutes', label: 'Booking time steps', unit: 'minutes', hint: 'Start times offered: every 15, 30 or 60 minutes' },
+  { key: 'late_grace_minutes', label: 'Late check-in grace', unit: 'minutes', hint: 'After this, a therapist who has not checked in shows as Absent' },
+  { key: 'reserved_window_minutes', label: '“Reserved” window', unit: 'minutes', hint: 'Therapist and room show Reserved this long before a booking' },
+]
+
+export default function SettingsPage() {
+  const a = useAuth()
+  const [tab, setTab] = useState<'policies' | 'branches' | 'audit' | 'security'>('policies')
+  const [vals, setVals] = useState<Record<string, string>>({})
+  const [branchEdit, setBranchEdit] = useState<Partial<Branch> | null>(null)
+  useEffect(() => {
+    setVals({ business_name: String(a.settings.business_name ?? ''), currency: String(a.settings.currency ?? 'AED'), ...Object.fromEntries(NUMBERS.map((n) => [n.key, String(a.settings[n.key] ?? '')])) })
+  }, [a.settings])
+
+  const audit = useLoad(() => (tab === 'audit' ? api.audit() : Promise.resolve([])), [tab])
+  const staff = useLoad(() => (tab === 'audit' ? api.staff() : Promise.resolve([])), [tab])
+
+  const savePolicies = async () => {
+    if (!vals.business_name.trim()) throw new Error('Enter the business name')
+    const jobs: Promise<void>[] = []
+    if (vals.business_name.trim() !== a.settings.business_name) jobs.push(api.setSetting('business_name', vals.business_name.trim()))
+    if (vals.currency.trim().toUpperCase() !== a.settings.currency) jobs.push(api.setSetting('currency', vals.currency.trim().toUpperCase() || 'AED'))
+    for (const n of NUMBERS) {
+      const v = Number(vals[n.key])
+      if (!Number.isInteger(v) || v < 0) throw new Error(`${n.label}: enter a whole number`)
+      if (n.key === 'slot_interval_minutes' && ![15, 30, 60].includes(v)) throw new Error('Booking time steps must be 15, 30 or 60')
+      if (v !== Number(a.settings[n.key])) jobs.push(api.setSetting(n.key, v))
+    }
+    await Promise.all(jobs)
+    await a.refresh()
+  }
+  const saveBranch = async () => {
+    const b = branchEdit!
+    if (!b.name?.trim() || !b.code?.trim()) throw new Error('Enter the branch name and a short code')
+    if ((b.close_time ?? '') <= (b.open_time ?? '')) throw new Error('Closing time must be after opening time')
+    const row = { name: b.name.trim(), code: b.code.trim().toUpperCase(), address: b.address?.trim() || null, phone: b.phone?.trim() || null, open_time: b.open_time, close_time: b.close_time, timezone: b.timezone || 'Asia/Dubai', is_active: b.is_active ?? true }
+    const { error } = b.id ? await supabase.from('branches').update(row).eq('id', b.id) : await supabase.from('branches').insert(row)
+    if (error) throw new Error(error.message)
+    setBranchEdit(null); await a.refresh()
+  }
+
+  return (
+    <>
+      <PageHeader title="Settings" subtitle="Business policies, branches and the audit trail" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'policies', label: 'Policies' }, { key: 'branches', label: 'Branches' }, { key: 'audit', label: 'Audit log' }, { key: 'security', label: 'Security & demo' }]} />
+
+      {tab === 'policies' && (
+        <Card className="max-w-2xl p-5">
+          <div className="mb-4 flex items-center gap-2 text-gold"><SlidersHorizontal className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">Business policies</span></div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Business name"><input className="input" value={vals.business_name ?? ''} onChange={(e) => setVals({ ...vals, business_name: e.target.value })} /></Field>
+            <Field label="Currency" hint="Shown before all prices"><input className="input" maxLength={5} value={vals.currency ?? ''} onChange={(e) => setVals({ ...vals, currency: e.target.value })} /></Field>
+            {NUMBERS.map((n) => (
+              <Field key={n.key} label={`${n.label} (${n.unit})`} hint={n.hint}>
+                <input className="input" type="number" min="0" step="1" value={vals[n.key] ?? ''} onChange={(e) => setVals({ ...vals, [n.key]: e.target.value })} />
+              </Field>
+            ))}
+          </div>
+          <div className="mt-4"><ActionButton variant="primary" onAction={savePolicies} done="Policies saved">Save policies</ActionButton></div>
+          <p className="mt-3 text-xs text-muted">Leave allowances are under Leave Management → Leave types. Every change here is written to the audit log.</p>
+        </Card>
+      )}
+
+      {tab === 'branches' && (
+        <>
+          <div className="mb-3 flex justify-end"><Button variant="primary" icon={<Building2 className="h-4 w-4" />} onClick={() => setBranchEdit({ open_time: '10:00', close_time: '22:00', timezone: 'Asia/Dubai', is_active: true })}>Add branch</Button></div>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {a.branches.map((b) => (
+              <Card key={b.id} className="p-4">
+                <div className="flex items-start justify-between gap-2"><div className="font-display text-2xl font-semibold leading-tight">{b.name}</div>{!b.is_active && <Badge>Inactive</Badge>}</div>
+                <div className="mt-1 text-sm text-muted">{b.address ?? 'No address'}{b.phone ? ` · ${b.phone}` : ''}</div>
+                <div className="mt-2 flex flex-wrap gap-1.5"><Badge color="--gold">Open {hhmm(b.open_time)}–{hhmm(b.close_time)}</Badge><Badge>{b.code}</Badge><Badge>{b.timezone}</Badge></div>
+                <div className="mt-3"><Button size="sm" onClick={() => setBranchEdit({ ...b, open_time: hhmm(b.open_time), close_time: hhmm(b.close_time) })}>Edit</Button></div>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+
+      {tab === 'audit' && (
+        <Loadable state={audit}>
+          {(rows) => (
+            <Card className="overflow-hidden">
+              <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-sm text-muted"><ScrollText className="h-4 w-4 text-gold" /> Latest {rows.length} recorded actions. Entries cannot be edited or deleted from the app.</div>
+              <div className="table-wrap">
+                <table className="data">
+                  <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Branch</th><th>Details</th></tr></thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id}>
+                        <td className="whitespace-nowrap text-muted">{new Intl.DateTimeFormat('en-GB', { timeZone: a.branch?.timezone ?? 'Asia/Dubai', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(r.created_at))}</td>
+                        <td className="whitespace-nowrap">{staff.data?.find((p) => p.id === r.actor_id)?.full_name ?? (r.actor_id ? 'Customer / other' : 'System')}</td>
+                        <td><Badge color="--gold">{titleCase(r.action.replace('.', ': '))}</Badge></td>
+                        <td className="whitespace-nowrap text-muted">{a.branches.find((b) => b.id === r.branch_id)?.name ?? '—'}</td>
+                        <td className="max-w-[420px] truncate text-xs text-muted" title={JSON.stringify(r.details)}>{Object.entries(r.details).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k}: ${String(v)}`).join(' · ')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </Loadable>
+      )}
+
+      {tab === 'security' && (
+        <div className="grid max-w-4xl gap-4 md:grid-cols-2">
+          <Card className="p-5">
+            <div className="mb-3 flex items-center gap-2 text-gold"><ShieldCheck className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">How your data is protected</span></div>
+            <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
+              <li>Every rule (who sees what, no double bookings, stock, leave) is enforced inside the database, not just on the screen.</li>
+              <li>Therapists see only their own sessions; customers only their own bookings.</li>
+              <li>Staff are signed out after 60 minutes without activity.</li>
+              <li>All traffic is encrypted (HTTPS). Passwords are stored hashed by the sign-in service.</li>
+              <li>Two-step sign-in and backups are configured in your Supabase project (see SECURITY.md).</li>
+            </ul>
+          </Card>
+          <Card className="p-5">
+            <div className="mb-3 flex items-center gap-2 text-gold"><RefreshCw className="h-4 w-4" /><span className="text-sm font-semibold uppercase tracking-wider">Demo mode</span></div>
+            {a.demo ? (
+              <>
+                <p className="text-sm text-muted">Demo mode is <span className="font-semibold text-ink">on</span>. All sample people, bookings and stock are fictional and marked as demo records. Sample bookings for today and the coming week are topped up automatically at sign-in.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <ActionButton onAction={async () => { await api.demoTouch() }} done="Demo bookings refreshed">Refresh demo bookings now</ActionButton>
+                </div>
+                <p className="mt-3 text-xs text-muted">Before real use: follow “Removing demo data” in the README, then turn demo mode off.</p>
+              </>
+            ) : <p className="text-sm text-muted">Demo mode is off. This database holds real records only.</p>}
+          </Card>
+        </div>
+      )}
+
+      <Modal open={!!branchEdit} onClose={() => setBranchEdit(null)} title={branchEdit?.id ? 'Edit branch' : 'Add branch'}
+        footer={<><Button variant="ghost" onClick={() => setBranchEdit(null)}>Cancel</Button><ActionButton variant="primary" onAction={saveBranch} done="Branch saved">Save</ActionButton></>}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Branch name" className="col-span-2"><input className="input" value={branchEdit?.name ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, name: e.target.value })} /></Field>
+          <Field label="Short code"><input className="input" maxLength={6} value={branchEdit?.code ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, code: e.target.value })} placeholder="MAR" /></Field>
+          <Field label="Phone"><input className="input" value={branchEdit?.phone ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, phone: e.target.value })} /></Field>
+          <Field label="Address" className="col-span-2"><input className="input" value={branchEdit?.address ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, address: e.target.value })} /></Field>
+          <Field label="Opens"><input className="input" type="time" value={branchEdit?.open_time ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, open_time: e.target.value })} /></Field>
+          <Field label="Closes"><input className="input" type="time" value={branchEdit?.close_time ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, close_time: e.target.value })} /></Field>
+          <Field label="Time zone" className="col-span-2" hint="e.g. Asia/Dubai"><input className="input" value={branchEdit?.timezone ?? ''} onChange={(e) => setBranchEdit({ ...branchEdit, timezone: e.target.value })} /></Field>
+          <label className="col-span-2 flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-line px-3 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--gold))]" checked={branchEdit?.is_active ?? true} onChange={(e) => setBranchEdit({ ...branchEdit, is_active: e.target.checked })} />Open for bookings
+          </label>
+        </div>
+      </Modal>
+    </>
+  )
+}

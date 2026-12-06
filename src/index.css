@@ -1,0 +1,119 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------
+   Theme. Light = warm ivory and beige. Dark = black and charcoal.
+   Champagne gold is the single accent in both.
+   ------------------------------------------------------------------ */
+:root {
+  --bg: 247 242 233;
+  --surface: 255 253 248;
+  --raised: 241 234 221;
+  --line: 226 216 198;
+  --ink: 28 26 23;
+  --muted: 112 103 90;
+  --gold: 158 122 52;
+  --gold-ink: 255 253 248;
+  --ok: 22 128 74;
+  --warn: 194 108 12;
+  --danger: 190 44 44;
+  --info: 37 99 190;
+
+  /* therapist status colours (fixed by the spec) */
+  --st-available: 22 163 74;
+  --st-in_session: 220 38 38;
+  --st-reserved: 234 122 12;
+  --st-on_break: 37 99 235;
+  --st-on_leave: 147 51 234;
+  --st-off_duty: 120 113 108;
+  --st-absent: 127 29 29;
+  color-scheme: light;
+}
+.dark {
+  --bg: 15 14 12;
+  --surface: 26 24 21;
+  --raised: 36 33 29;
+  --line: 52 47 40;
+  --ink: 243 237 226;
+  --muted: 166 157 142;
+  --gold: 201 169 106;
+  --gold-ink: 24 20 12;
+  --ok: 74 200 128;
+  --warn: 240 160 60;
+  --danger: 240 100 100;
+  --info: 110 165 245;
+  --st-absent: 185 60 60;
+  --st-off_duty: 150 143 135;
+  color-scheme: dark;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-size: 15px;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  h1, h2, .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif; letter-spacing: 0.01em;
+    font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1;   /* 1 must not look like I */
+  }
+  ::selection { background: rgb(var(--gold) / 0.3); }
+  :focus-visible { outline: 2px solid rgb(var(--gold)); outline-offset: 2px; border-radius: 6px; }
+  input, select, textarea, button { font: inherit; }
+  /* iOS zooms into inputs smaller than 16px */
+  @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+  /* grid cells may shrink below their content, so long text truncates instead of pushing the page sideways */
+  .grid > * { min-width: 0; }
+}
+
+@layer components {
+  .card { @apply bg-surface border border-line rounded-2xl shadow-card; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 font-semibold transition
+           active:scale-[.98] disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap;
+    min-height: 44px;
+  }
+  .btn-sm { min-height: 36px; @apply px-3 text-sm rounded-lg; }
+  .btn-primary { @apply bg-gold text-gold-ink hover:brightness-110; }
+  .btn-outline { @apply border border-line bg-surface text-ink hover:border-gold hover:text-gold; }
+  .btn-ghost { @apply text-muted hover:text-ink hover:bg-raised; }
+  .btn-danger { @apply bg-danger/10 text-danger border border-danger/30 hover:bg-danger/20; }
+  .input {
+    @apply w-full rounded-xl border border-line bg-surface px-3 text-ink placeholder:text-muted/70
+           focus:border-gold focus:outline-none focus:ring-2 focus:ring-gold/25 transition;
+    min-height: 44px;
+  }
+  textarea.input { @apply py-2.5; min-height: 88px; }
+  .label { @apply block text-[13px] font-semibold text-muted mb-1.5; }
+  .chip { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold; }
+  .nav-link { @apply flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium text-muted transition hover:bg-raised hover:text-ink; }
+  .nav-link.active { @apply text-gold; background-color: rgb(var(--gold) / 0.13); }
+  .table-wrap { @apply overflow-x-auto; }
+  table.data { @apply w-full text-sm; }
+  table.data th { @apply text-left text-xs font-semibold uppercase tracking-wide text-muted px-3 py-2.5 border-b border-line whitespace-nowrap; }
+  table.data td { @apply px-3 py-3 border-b border-line/70 align-middle; }
+  table.data tr:last-child td { @apply border-b-0; }
+  .hairline { background: linear-gradient(90deg, transparent, rgb(var(--gold) / 0.6), transparent); height: 1px; }
+}
+
+@layer utilities {
+  .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .tabular { font-variant-numeric: lining-nums tabular-nums; font-feature-settings: 'lnum' 1, 'tnum' 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; color: black; }
+}
